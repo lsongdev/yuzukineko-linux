@@ -19,13 +19,15 @@ git init -q "$work/linux"
 git -C "$work/linux" fetch -q --depth=1 https://github.com/YuzukiHD/linux-mainline.git "$commit"
 git -C "$work/linux" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/linux" rev-parse HEAD)" = "$commit"
-baseline=95cd7466c948927af159c58593f7bca519f4c8a3
-curl -fLsS --retry 2 "https://raw.githubusercontent.com/YuzukiHD/linux-mainline/$baseline/arch/riscv/configs/sun252i_f101_yuzukineko_defconfig" -o "$work/baseline.config"
+# Snapshot of the upstream defconfig at 95cd7466c948927af159c58593f7bca519f4c8a3.
+# Keep the existing checksum so a runner doesn't depend on a second upstream download.
+cp "$src/kernel-baseline.config" "$work/baseline.config"
 (cd "$work" && printf '%s  %s\n' 85ad6d1c683592f10fccacfdc0b309aabb6c38bb28b4ec258e2be7333c6f44f5 baseline.config | sha256sum -c -)
 if [ -z "${CROSS_COMPILE:-}" ]; then
     [ "$(uname -m)" = x86_64 ] || { echo 'Set CROSS_COMPILE to the Xuantie GCC prefix on a non-x86_64 host.' >&2; exit 1; }
     url='https://occ-oss-prod.oss-cn-hangzhou.aliyuncs.com/resource//1755679709552/Xuantie-900-gcc-linux-6.6.0-glibc-x86_64-V3.2.0-20250627.tar.gz'
-    curl -fLsS --retry 2 "$url" -o "$work/xuantie.tar.gz"
+    echo "Downloading the pinned Xuantie toolchain…"
+    curl -fLsS --retry 3 --retry-max-time 120 "$url" -o "$work/xuantie.tar.gz"
     (cd "$work" && printf '%s  %s\n' a5a6a5e517a738baffed091efce984ffa215f78bb11e296d6175bf5896778fdd xuantie.tar.gz | sha256sum -c -)
     mkdir "$work/toolchain"
     tar -xzf "$work/xuantie.tar.gz" -C "$work/toolchain"
