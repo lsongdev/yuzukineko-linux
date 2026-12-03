@@ -26,7 +26,7 @@ unconfigure() {
             rm -f "$resolver"
         fi
     fi
-    rm -f "$run/managed-resolver" "$run/original-resolver" "$run/resolver-new" "$run/lease"
+    rm -f "$run/managed-resolver" "$run/original-resolver" "$run/resolver-new" "$run/lease" "$run/network"
 }
 case "${1:-}" in
     deconfig|nak|leasefail) unconfigure; exit 0 ;;
@@ -62,24 +62,29 @@ if ! awk -v ip="${ip:-}" -v mask="${subnet:-}" -v gw="$gateway" '
     echo 'Ignoring invalid USB DHCP lease.' >&2
     exit 1
 fi
-unconfigure
-# Even during a lease renewal, do not overwrite a pre-existing default route.
-if awk 'NR>1 && $2=="00000000" {f=1} END {exit !f}' "${NEKO_PROC:-/proc}/net/route"; then
-    echo 'Leaving unrelated default route unchanged.' >&2
-    exit 1
+network="$ip $subnet $gateway"
+# Never tear down a working address on an ordinary renewal. DNS can still change.
+if [ ! -r "$run/network" ] || [ "$(cat "$run/network")" != "$network" ]; then
+    unconfigure
+    # Even during a lease renewal, do not overwrite a pre-existing default route.
+    if awk 'NR>1 && $2=="00000000" {f=1} END {exit !f}' "${NEKO_PROC:-/proc}/net/route"; then
+        echo 'Leaving unrelated default route unchanged.' >&2
+        exit 1
+    fi
+    if ifconfig -a 2>/dev/null | awk -v name="$alias" '$1==name { found=1 } END { exit !found }'; then
+        echo 'The reserved USB DHCP alias is already configured.' >&2
+        exit 1
+    fi
+    applied=0
+    trap '[ "$applied" -eq 1 ] || unconfigure' EXIT
+    ifconfig "$alias" "$ip" netmask "$subnet" up
+    : >"$run/alias"
+    if ! route add default gw "$gateway" dev usb0; then
+        exit 1
+    fi
+    printf '%s\n' "$gateway" >"$run/router"
+    printf '%s\n' "$network" >"$run/network"
 fi
-if ifconfig -a 2>/dev/null | awk -v name="$alias" '$1==name { found=1 } END { exit !found }'; then
-    echo 'The reserved USB DHCP alias is already configured.' >&2
-    exit 1
-fi
-applied=0
-trap '[ "$applied" -eq 1 ] || unconfigure' EXIT
-ifconfig "$alias" "$ip" netmask "$subnet" up
-: >"$run/alias"
-if ! route add default gw "$gateway" dev usb0; then
-    exit 1
-fi
-printf '%s\n' "$gateway" >"$run/router"
 : >"$run/resolver-new"
 # Never source options or pass their contents back through a shell parser.
 set -f
@@ -94,8 +99,16 @@ for server in ${dns:-}; do
         [ "$count" -lt 3 ] || break
     fi
 done
-if [ -s "$run/resolver-new" ]; then
-    if [ -f "$resolver" ]; then cp -p "$resolver" "$run/original-resolver"; fi
+if [ ! -s "$run/resolver-new" ]; then
+    if [ -f "$run/managed-resolver" ] && cmp -s "$resolver" "$run/managed-resolver"; then
+        if [ -f "$run/original-resolver" ]; then mv "$run/original-resolver" "$resolver"
+        else rm -f "$resolver"; fi
+    fi
+    rm -f "$run/managed-resolver" "$run/original-resolver" "$run/resolver-new"
+else
+    if [ -f "$resolver" ] && { [ ! -f "$run/managed-resolver" ] || ! cmp -s "$resolver" "$run/managed-resolver"; }; then
+        cp -p "$resolver" "$run/original-resolver"
+    fi
     chmod 644 "$run/resolver-new"
     cp "$run/resolver-new" "$run/managed-resolver"
     mv "$run/resolver-new" "$resolver"

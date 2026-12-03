@@ -1,9 +1,10 @@
 #!/bin/sh
-# Manage the optional DHCP client on the one USB ECM interface.
+# Manage the USB ECM DHCP client. Launch asynchronously and retry if no server answers.
 set -eu
 sys=${NEKO_SYS:-/sys}
 run=${NEKO_RUN:-/run}/neko-dhcp
 hook=${NEKO_DHCP_HOOK:-/usr/libexec/neko/dhcp-hook}
+proc=${NEKO_PROC:-/proc}
 [ "$(id -u)" = 0 ] || { echo 'Run neko-dhcp as root.' >&2; exit 1; }
 umask 077
 mkdir -p "$run"
@@ -15,24 +16,31 @@ running() {
     tr '\0' '\n' <"/proc/$pid/cmdline" | grep -Fxq "$hook"
 }
 case "${1:-status}" in
+    start|stop)
+        mkdir "$run/control" 2>/dev/null || { echo 'USB DHCP is busy.' >&2; exit 1; }
+        trap 'rmdir "$run/control"' EXIT
+        trap 'exit 1' HUP INT TERM
+        ;;
+esac
+case "${1:-status}" in
     start)
         if running; then echo 'USB DHCP client is already running.'; exit 0; fi
         [ -r "$sys/class/net/usb0/address" ] &&
             [ "$(cat "$sys/class/net/usb0/address")" = 02:4e:45:4b:4f:01 ] ||
             { echo 'The YuzukiNeko USB Ethernet interface is not up.' >&2; exit 1; }
-        if awk 'NR>1 && $2=="00000000" {f=1} END {exit !f}' /proc/net/route; then
+        if awk 'NR>1 && $2=="00000000" {f=1} END {exit !f}' "$proc/net/route"; then
             echo 'An existing default route is configured; leaving it unchanged.' >&2
             exit 1
         fi
-        [ -r /proc/net/packet ] ||
+        [ -r "$proc/net/packet" ] ||
             { echo 'This kernel lacks packet sockets. Use the DHCP-enabled image.' >&2; exit 1; }
-        rm -f "$run/pid"
-        # -n exits if no lease. With a lease udhcpc backgrounds and renews it.
-        udhcpc -i usb0 -p "$run/pid" -s "$hook" -n -t 3 -T 3
-        if [ -r "$run/lease" ]; then cat "$run/lease"; else
-            echo 'DHCP did not install a usable lease; the USB management address is unchanged.' >&2
-            exit 1
-        fi
+        # Stay in the foreground of a background job, retry every 20s after
+        # unanswered discovery, and let udhcpc renew active leases normally.
+        # The controller owns the PID, so shutdown cannot race the pidfile.
+        udhcpc -f -i usb0 -p "$run/udhcpc.pid" -s "$hook" -t 3 -T 3 -A 20 \
+            </dev/null >/dev/null 2>&1 &
+        printf '%s\n' "$!" >"$run/pid"
+        echo 'USB DHCP client started; use neko-dhcp status to see its lease.'
         ;;
     stop)
         if running; then
@@ -44,7 +52,7 @@ case "${1:-status}" in
             if running; then echo 'DHCP client is still running.' >&2; exit 1; fi
         fi
         interface=usb0 "$hook" deconfig
-        rm -f "$run/pid"
+        rm -f "$run/pid" "$run/udhcpc.pid"
         ;;
     status)
         if [ -r "$run/lease" ]; then cat "$run/lease"; else

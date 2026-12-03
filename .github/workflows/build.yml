@@ -32,6 +32,7 @@ jobs:
         run: |
           sh tests/usb-services.sh
           sh tests/dhcp-hook.sh
+          sh tests/dhcp-client.sh
       - name: Build and verify
         env:
           JOBS: '4'

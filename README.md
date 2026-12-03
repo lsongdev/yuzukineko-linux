@@ -61,23 +61,15 @@ Open [http://169.254.194.200/](http://169.254.194.200/) to see the status page. 
 ssh root@169.254.194.200
 ```
 
-There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen only on the board's USB Ethernet address. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone; see the optional DHCP steps below. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
+There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen on all IPv4 addresses (USB Ethernet is the only network interface in this image). Both the fixed USB address and any DHCP lease address work without restarting the services. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone; see the optional DHCP steps below. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
 
 ## Optional: get Internet access over USB
 
-First, provide a DHCP router on the USB link. For example, [enable Mac Internet Sharing](https://support.apple.com/en-us/guide/mac-help/mchlp1540/mac) from the Mac’s upstream network to **only** the YuzukiNeko USB Ethernet port. The upstream and the sharing subnet must be different. If they are both on `192.168.2.0/24`, choose an upstream on a different subnet before enabling sharing.
+On the host, [enable Mac Internet Sharing](https://support.apple.com/en-us/guide/mac-help/mchlp1540/mac) from the upstream connection to **only** the YuzukiNeko USB Ethernet port, or provide DHCP on that link from another host. The board automatically requests a lease and retries if sharing is enabled after boot. Neither a missing DHCP server nor a lease failure blocks USB serial or replaces the board’s fixed `169.254.194.200` address.
 
-From the board’s USB serial console:
+From the board’s USB serial console, run `neko-dhcp status` to see the assigned address and gateway. Then, from the host, open `http://<assigned-ip>/` or run `ssh root@<assigned-ip>` after setting your board’s root password. The host may move the USB interface to a sharing bridge; when that happens, use the leased address if the fixed address is unreachable. If DHCP works but routing is unreliable, use an upstream subnet different from the subnet of the host’s sharing bridge.
 
-```sh
-neko-dhcp start
-neko-dhcp status
-ping -c 3 1.1.1.1
-nslookup example.com
-neko-dhcp stop   # when you want to disconnect the Internet route
-```
-
-DHCP is opt-in and does not persist across a reboot. It adds a lease address, gateway and DNS without replacing the board’s `169.254.194.200` management address. The host may move its USB interface to a sharing bridge and stop using link-local addresses there; keep the USB serial console open while changing host sharing settings. If DHCP fails, the board still keeps USB serial and its original link-local configuration. The bundled BusyBox `wget` is HTTP-only.
+On the board, test public IPv4 with `ping -c 3 1.1.1.1` and DNS with `nslookup example.com`. The bundled BusyBox `wget` is HTTP-only. Use `neko-dhcp stop` to stop DHCP and remove its route and DNS until the next boot, or `neko-dhcp start` to resume it without rebooting.
 
 ## Build from source
 

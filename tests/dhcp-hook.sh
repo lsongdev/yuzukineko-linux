@@ -32,7 +32,12 @@ sh "$hook" bound
 grep -Fx 'ifconfig usb0:neko 192.168.2.10 netmask 255.255.255.0 up' "$TRACE"
 grep -Fx 'route add default gw 192.168.2.1 dev usb0' "$TRACE"
 grep -Fx 'nameserver 1.1.1.1' "$NEKO_RUN/resolv.conf"
-sh "$hook" renew
+before=$(cat "$TRACE")
+dns=8.8.8.8 sh "$hook" renew
+test "$(cat "$TRACE")" = "$before"
+grep -Fx 'nameserver 8.8.8.8' "$NEKO_RUN/resolv.conf"
+ip=192.168.2.11 sh "$hook" renew
+grep -Fx 'ifconfig usb0:neko 192.168.2.11 netmask 255.255.255.0 up' "$TRACE"
 sh "$hook" deconfig
 grep -Fx 'ifconfig usb0:neko down' "$TRACE"
 grep -Fx 'route del default gw 192.168.2.1 dev usb0' "$TRACE"

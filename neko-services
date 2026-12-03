@@ -1,13 +1,13 @@
 #!/bin/sh
-# No default network credential. Both services listen on the USB IPv4 address only.
+# No default network credential. USB is this image's only network interface.
 set -eu
-address=169.254.194.200
 runtime=${NEKO_RUN:-/run}
 sys=${NEKO_SYS:-/sys}
 shadow=${NEKO_SHADOW:-/etc/shadow}
 keys=${NEKO_KEYS:-/etc/neko-ssh}
 programs=${NEKO_PROGRAMS:-/usr/libexec/neko}
 www=${NEKO_WWW:-/usr/share/neko-www}
+dhcp=${NEKO_DHCP:-/usr/sbin/neko-dhcp}
 
 usb_ready() {
     for item in "$sys"/class/net/*; do
@@ -34,7 +34,9 @@ prepare_key() {
     )
 }
 until usb_ready; do sleep 2; done
-"$programs/httpd" -f -p "$address:80" -h "$www" -u 65534:65534 &
+# DHCP is asynchronous and must not delay offline management.
+"$dhcp" start || logger -t neko-services 'USB DHCP could not start'
+"$programs/httpd" -f -p "0.0.0.0:80" -h "$www" -u 65534:65534 &
 echo "$!" >"$runtime/neko-httpd.pid"
 until password_set; do sleep 2; done
 if ! prepare_key; then
@@ -42,4 +44,4 @@ if ! prepare_key; then
     exit 1
 fi
 # The init script tracks our own PID; exec lets it stop the listening SSH process.
-exec "$programs/dropbearmulti" dropbear -F -p "$address:22" -r "$keys/host_ed25519" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"
+exec "$programs/dropbearmulti" dropbear -F -p "0.0.0.0:22" -r "$keys/host_ed25519" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"
