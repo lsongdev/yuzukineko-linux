@@ -3,35 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
 <meta name="description" content="A tiny Linux image for the YuzukiNeko F101S3. USB console, Ethernet, SSH, and HTTP on one cable.">
 <title>YuzukiNeko Linux</title>
 <style>
-:root{color-scheme:dark;--bg:#101412;--panel:#161d19;--line:#303e34;--text:#f0f4ed;--muted:#afc0b3;--accent:#bbf583;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+:root{color-scheme:light dark;--bg:#f4f7f0;--panel:#ffffff;--surface:#eaf0e7;--line:#c4d2c5;--text:#142219;--muted:#42574a;--accent:#2b6338;--button:#2b6338;--button-text:#fff;--button-hover:#214e2c;--warning:#7e3d0a;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#101412;--panel:#161d19;--surface:#131a16;--line:#303e34;--text:#f0f4ed;--muted:#afc0b3;--accent:#bbf583;--button:#bbf583;--button-text:#152008;--button-hover:#defabf;--warning:#f0c893}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 system-ui,sans-serif}
 a{color:var(--accent);text-underline-offset:.22em}a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}a:hover{text-decoration-thickness:2px}
 .wrap{width:min(68rem,calc(100% - 3rem));margin:auto}.top,.hero,.foot{display:flex;justify-content:space-between;align-items:center;gap:1.25rem}.top{min-height:4.5rem;border-bottom:1px solid var(--line)}
 .brand{font-weight:750;color:var(--text);text-decoration:none}.brand span{color:var(--accent);margin-right:.5rem;font-family:var(--mono)}nav{display:flex;gap:1.25rem}nav a{color:var(--muted);text-decoration:none;font-size:.875rem}nav a:hover{color:var(--text);text-decoration:underline}
 .hero{padding:4.75rem 0;gap:2rem}.hero-copy{flex:1}.kicker{margin:0;color:var(--accent);letter-spacing:.11em;text-transform:uppercase;font:700 .8rem/1.4 var(--mono)}
 h1{font-size:clamp(3.2rem,8vw,6rem);line-height:.94;letter-spacing:-.075em;margin:.7rem 0 1rem;font-weight:800}h1 span{color:var(--accent)}
-.lead{font-size:clamp(1.02rem,2vw,1.2rem);max-width:30rem;color:var(--muted);margin:0}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem 1.15rem;margin-top:1.6rem}.primary{font-weight:750;color:#152008;background:var(--accent);text-decoration:none;padding:.65rem 1rem;border-radius:.35rem}.primary:hover{background:#defabf}.action{font-weight:650}
-.board{margin:0;flex:0 1 28rem;text-align:center;border:1px solid var(--line);border-radius:.75rem;background:#131a16;padding:1rem 1rem .8rem}.board svg{display:block;max-width:100%;height:auto;margin:auto}.board figcaption{color:var(--muted);font: .76rem/1.5 var(--mono);letter-spacing:.025em}
+.lead{font-size:clamp(1.02rem,2vw,1.2rem);max-width:30rem;color:var(--muted);margin:0}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem 1.15rem;margin-top:1.6rem}.primary{font-weight:750;color:var(--button-text);background:var(--button);text-decoration:none;padding:.65rem 1rem;border-radius:.35rem}.primary:hover{background:var(--button-hover)}.action{font-weight:650}
+.board{margin:0;flex:0 1 28rem;text-align:center;border:1px solid var(--line);border-radius:.75rem;background:var(--surface);padding:1rem 1rem .8rem}.board svg{display:block;max-width:100%;height:auto;margin:auto}.board figcaption{color:var(--muted);font: .76rem/1.5 var(--mono);letter-spacing:.025em}
 .specs,.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;padding:0;background:var(--line);border:1px solid var(--line);border-radius:.65rem;overflow:hidden}.specs{margin:0 0 3.25rem}.specs div,.steps li{padding:1.2rem;background:var(--panel)}.specs dt{font:.78rem/1.3 var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}.specs dd{margin:.25rem 0 0;font-weight:750;font-size:1.2rem}
-h2{font-size:clamp(1.65rem,3vw,2.2rem);letter-spacing:-.04em;margin:0 0 .9rem}.steps{margin:0 0 1.2rem;list-style:none}.steps li{min-width:0}.steps h3{font-size:1.02rem;margin:0 0 .35rem}.steps p,.network p{margin:0;color:var(--muted)}code{font:.92em var(--mono);color:var(--accent);overflow-wrap:anywhere}.network{background:#151c17;border:1px solid var(--line);border-radius:.65rem;padding:1rem 1.2rem;margin:2rem 0 3rem}.network h2{font-size:1.15rem;letter-spacing:0;margin:0 0 .25rem}.foot{border-top:1px solid var(--line);padding:1.15rem 0 1.8rem;color:var(--muted);font-size:.875rem}
+h2{font-size:clamp(1.65rem,3vw,2.2rem);letter-spacing:-.04em;margin:0 0 .9rem}.steps{margin:0 0 1.2rem;list-style:none}.steps li{min-width:0}.steps h3{font-size:1.02rem;margin:0 0 .35rem}.steps p,.network p{margin:0;color:var(--muted)}code{font:.92em var(--mono);color:var(--accent);overflow-wrap:anywhere}.network{background:var(--surface);border:1px solid var(--line);border-radius:.65rem;padding:1rem 1.2rem;margin:2rem 0 3rem}.network h2{font-size:1.15rem;letter-spacing:0;margin:0 0 .25rem}.foot{border-top:1px solid var(--line);padding:1.15rem 0 1.8rem;color:var(--muted);font-size:.875rem}
 @media(max-width:760px){.hero{display:grid;grid-template-columns:minmax(0,1fr);padding:3rem 0 2.25rem}.board{width:100%;max-width:32rem}.specs{margin-bottom:2.4rem}}
 @media(max-width:490px){.wrap{width:calc(100% - 2rem)}.top{gap:.55rem;flex-wrap:wrap}.top nav{gap:.7rem;flex-wrap:wrap}.board{padding:.75rem}.steps{grid-template-columns:1fr}.specs div{padding:.68rem}.specs dd{font-size:.9rem}.specs dt{font-size:.68rem}.foot{flex-wrap:wrap;gap:.35rem}.network{padding:1rem}}
 .flasher{margin:0 0 3rem;background:var(--panel);border:1px solid var(--line);border-radius:.75rem;overflow:hidden}
 .flash-head,.flash-body,.flash-foot{padding:1rem clamp(1rem,3vw,1.8rem)}.flash-head,.flash-foot{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .flash-head{border-bottom:1px solid var(--line)}.flash-head h2{margin:.3rem 0 0}.flash-head p{margin:.25rem 0 0;color:var(--muted)}.flash-head .kicker{color:var(--accent)}
 .flash-body{border:0;margin:0;min-width:0}.flash-label{margin:0;font-weight:750}.flash-meta{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap}
-.flash-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.75rem;margin:.65rem 0 .95rem}
+#flash-manual{margin:.75rem 0 1rem}#flash-manual summary{cursor:pointer;color:var(--accent);font-size:.9rem}.flash-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr));gap:.75rem;margin:.65rem 0 .95rem}
 .flash-files label{display:grid;gap:.45rem;padding:.75rem;border:1px solid var(--line);border-radius:.4rem;background:var(--bg);font:700 .8rem var(--mono)}
 .flash-files input{min-width:0;width:100%;font:400 .85rem system-ui}.flash-files ::file-selector-button{margin-right:.55rem}
 .flash-options{display:flex;gap:.5rem 1.25rem;flex-wrap:wrap}.flash-options label,.overwrite{display:flex;align-items:baseline;gap:.4rem}
-.overwrite{margin-top:.85rem;color:#f0c893;font-size:.875rem}.flasher input[type=checkbox]{accent-color:var(--accent)}
+.overwrite{margin-top:.85rem;color:var(--warning);font-size:.875rem}.flasher input[type=checkbox]{accent-color:var(--accent)}
 .flash-foot{border-top:1px solid var(--line);background:var(--bg)}.flash-result{flex:1;min-width:min(100%,14rem)}.flash-result p{margin:0;color:var(--muted);overflow-wrap:anywhere}.flash-result progress{width:100%;accent-color:var(--accent)}
 .flasher button{cursor:pointer;border:1px solid var(--line);border-radius:.35rem;padding:.65rem 1rem;background:var(--bg);color:var(--text);font:inherit;font-weight:750}
-.flasher button.primary{background:var(--accent);color:#152008}.flasher button:disabled{opacity:.5;cursor:default}
+.flasher button.primary{background:var(--button);color:var(--button-text)}.flasher button:disabled{opacity:.5;cursor:default}
 .flasher :focus-visible{outline:2px solid var(--accent);outline-offset:4px}.flash-links{font-size:.875rem}
 </style>
 </head>
@@ -83,10 +84,14 @@ h2{font-size:clamp(1.65rem,3vw,2.2rem);letter-spacing:-.04em;margin:0 0 .9rem}.s
 <p class="flash-label" id="firmware-label">Firmware files</p>
 <div class="flash-links"><span id="release-downloads"><a href="https://github.com/lsongdev/yuzukineko-linux/releases/latest">Download release</a></span> · <a href="https://github.com/lsongdev/yuzukineko-linux/blob/main/README.md#2-flash-the-spi-nor">CLI instructions</a></div>
 </div>
+<p id="release-status" class="flash-links">Checking the latest firmware…</p>
+<details id="flash-manual">
+<summary>Choose local files instead</summary>
 <div class="flash-files">
 <label>16 MiB firmware image<input id="flash-image" type="file" accept=".img"></label>
 <label>SHA256SUMS<input id="flash-checksums" type="file"></label>
 </div>
+</details>
 <div class="flash-options">
 <label><input id="flash-verify" type="checkbox"> Verify NOR readback</label>
 <label><input id="flash-reset" type="checkbox" checked> Restart after flashing</label>
@@ -104,7 +109,7 @@ h2{font-size:clamp(1.65rem,3vw,2.2rem);letter-spacing:-.04em;margin:0 0 .9rem}.s
 <section id="start" aria-labelledby="start-title">
 <h2 id="start-title">First boot, one cable.</h2>
 <ol class="steps">
-<li><h3>1. Flash the image</h3><p>Download the image and checksum, then follow the <a href="https://github.com/lsongdev/yuzukineko-linux/blob/main/README.md#2-flash-the-spi-nor">FEL flashing instructions</a>.</p></li>
+<li><h3>1. Flash the image</h3><p>Use the <a href="#flash">web flasher</a> or follow the <a href="https://github.com/lsongdev/yuzukineko-linux/blob/main/README.md#2-flash-the-spi-nor">command-line instructions</a>.</p></li>
 <li><h3>2. Open USB serial</h3><p>Use <code>115200 8N1</code>. On a fresh image, log in as <code>root</code> with no password. No TTL adapter required.</p></li>
 <li><h3>3. Set a password</h3><p>Run <code>passwd</code> before signing in over SSH, then run <code>ssh root@169.254.194.200</code> from your computer.</p></li>
 </ol>

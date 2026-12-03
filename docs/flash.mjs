@@ -4,6 +4,8 @@ const byId = (id) => document.getElementById(id);
 const connect = byId("connect-board");
 const write = byId("write-board");
 const files = byId("flash-files");
+const manual = byId("flash-manual");
+const releaseStatus = byId("release-status");
 const image = byId("flash-image");
 const checksums = byId("flash-checksums");
 const verify = byId("flash-verify");
@@ -15,6 +17,8 @@ const supported = window.isSecureContext && navigator.usb && crypto.subtle;
 const releaseImage = "YuzukiNeko-F101S3-RV32-USB.img";
 const releaseRoot = "https://github.com/lsongdev/yuzukineko-linux/releases/download/";
 const releaseAPI = "https://api.github.com/repos/lsongdev/yuzukineko-linux/releases/latest";
+const tagPattern = /^v[0-9]+(?:\.[0-9]+){2}(?:[-.][a-z0-9.]+)?$/i;
+let hostedRelease;
 let board;
 let device;
 let busy = false;
@@ -23,7 +27,8 @@ let writing = false;
 function render() {
   connect.disabled = !supported || busy || Boolean(board);
   files.disabled = !board || busy;
-  write.disabled = !board || busy || !image.files.length || !checksums.files.length || !confirm.checked;
+  const sourceReady = manual.open ? image.files.length && checksums.files.length : hostedRelease;
+  write.disabled = !board || busy || !sourceReady || !confirm.checked;
 }
 
 async function showReleaseDownloads() {
@@ -33,7 +38,7 @@ async function showReleaseDownloads() {
   });
   if (!response.ok) return;
   const release = await response.json();
-  if (!Array.isArray(release.assets) || !/^v[0-9]+(?:\.[0-9]+){2}(?:[-.][a-z0-9.]+)?$/i.test(release.tag_name)) return;
+  if (!Array.isArray(release.assets) || !tagPattern.test(release.tag_name)) return;
   const prefix = releaseRoot + encodeURIComponent(release.tag_name) + "/";
   const downloads = [[releaseImage, release.tag_name + " image"], ["SHA256SUMS", "SHA256SUMS"]];
   const links = [];
@@ -46,6 +51,27 @@ async function showReleaseDownloads() {
     links.push(link);
   }
   byId("release-downloads").replaceChildren(links[0], " · ", links[1]);
+}
+
+async function loadHostedRelease() {
+  const response = await fetch("./firmware/latest.json", { cache: "no-cache", signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("Release index unavailable.");
+  const { tag } = await response.json();
+  if (typeof tag !== "string" || !tagPattern.test(tag)) throw new Error("Invalid release index.");
+  hostedRelease = tag;
+  releaseStatus.textContent = `GitHub Release ${tag} · downloads when you flash`;
+  render();
+}
+
+async function downloadRelease(tag) {
+  const base = "./firmware/" + encodeURIComponent(tag) + "/";
+  const signal = AbortSignal.timeout(120000);
+  const download = async (name) => {
+    const response = await fetch(base + name, { signal });
+    if (!response.ok) throw new Error(`Could not download ${name}. Retry or choose local files.`);
+    return new File([await response.blob()], name);
+  };
+  return Promise.all([download(releaseImage), download("SHA256SUMS")]);
 }
 
 async function releaseBytes(file, manifest) {
@@ -111,6 +137,11 @@ files.addEventListener("change", event => {
   render();
 });
 
+manual.addEventListener("toggle", () => {
+  if (!busy) confirm.checked = false;
+  render();
+});
+
 function preventExit(event) {
   event.preventDefault();
   event.returnValue = "";
@@ -119,14 +150,17 @@ function preventExit(event) {
 write.addEventListener("click", async () => {
   if (write.disabled) return;
   const target = board;
+  const source = manual.open ? [image.files[0], checksums.files[0]] : hostedRelease;
   const verifyWrite = verify.checked;
   const resetAfterWrite = reset.checked;
   busy = true;
   progress.hidden = true;
   render();
   try {
+    if (typeof source === "string") status.textContent = `Downloading ${source}…`;
+    const [firmware, manifest] = typeof source === "string" ? await downloadRelease(source) : source;
     status.textContent = "Checking image SHA-256…";
-    const bytes = await releaseBytes(image.files[0], checksums.files[0]);
+    const bytes = await releaseBytes(firmware, manifest);
     writing = true;
     window.addEventListener("beforeunload", preventExit);
     progress.value = 0;
@@ -169,3 +203,6 @@ write.addEventListener("click", async () => {
 
 render();
 void showReleaseDownloads().catch(() => {});
+void loadHostedRelease().catch(() => {
+  releaseStatus.textContent = "Online firmware unavailable. Choose local files below.";
+});

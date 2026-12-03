@@ -3,3 +3,5 @@
 *.img.sha256
 *.zip
 __pycache__/
+
+/docs/firmware/
