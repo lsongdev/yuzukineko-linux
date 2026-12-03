@@ -15,7 +15,7 @@ url=https://raw.githubusercontent.com/YuzukiHD/YuzukiNeko/main/02_Firmware/Linux
 curl -fLsS --retry 2 "$url" -o stock.img
 cp "$src/upstream.sha256" official-SHA256SUMS
 sha256sum -c official-SHA256SUMS
-cp "$src/usb-acm-console" "$src/S95neko-services" "$src/neko-services" "$src/neko-dhcp" "$src/dhcp-hook" "$src/index.html" .
+cp "$src/usb-acm-console" "$src/S95neko-services" "$src/neko-services" "$src/neko-dhcp" "$src/dhcp-hook" "$src/docs/index.html" .
 for name in usb-acm-console S95neko-services neko-services neko-dhcp dhcp-hook; do sh -n "$name"; done
 touch preserve-overlay
 sh "$src/build-services.sh" services

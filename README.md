@@ -55,7 +55,7 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-Open [http://169.254.194.200/](http://169.254.194.200/) to see the status page. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
+Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. It is the same offline-friendly page as `docs/index.html`, the GitHub Pages source. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
 
 ```sh
 ssh root@169.254.194.200
