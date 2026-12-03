@@ -1,0 +1,19 @@
+#!/bin/sh
+case "${1:-}" in
+    start)
+        if [ -s /run/usb-services.pid ] && kill -0 "$(cat /run/usb-services.pid)" 2>/dev/null; then
+            exit 0
+        fi
+        /usr/libexec/yuzukineko/usb-services </dev/null >/dev/null 2>&1 &
+        echo "$!" >/run/usb-services.pid
+        ;;
+    stop)
+        for name in usb-services httpd dropbear; do
+            if [ -s "/run/$name.pid" ]; then
+                kill "$(cat "/run/$name.pid")" 2>/dev/null || true
+                rm -f "/run/$name.pid"
+            fi
+        done
+        /usr/libexec/yuzukineko/usb-dhcp stop || true
+        ;;
+esac

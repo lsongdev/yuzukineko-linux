@@ -57,7 +57,7 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. It is the same offline-friendly page as `docs/index.html`, the GitHub Pages source. Dropbear starts with USB Ethernet and rejects empty passwords. In the USB serial shell, run `passwd` once to choose your own root password. No reboot or service restart is required. Then connect from the host:
+Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. The image installs `docs/index.html`, also used by GitHub Pages, at `/var/www/index.html`. BusyBox `httpd` serves it on port 80 as `www-data`. Dropbear starts with USB Ethernet and rejects empty passwords. In the USB serial shell, run `passwd` once to choose your own root password. No reboot or service restart is required. Then connect from the host:
 
 ```sh
 ssh root@169.254.194.200
@@ -73,15 +73,23 @@ From the board’s USB serial console, run `ip -4 addr show dev usb0` to see the
 
 On the board, test public IPv4 with `ping -c 3 1.1.1.1` and DNS with `nslookup example.com`. The bundled BusyBox `wget` is HTTP-only. For troubleshooting, use `ifconfig` to inspect addresses, `route -n` to inspect the gateway, and `ps | grep '[u]dhcpc'` to see the BusyBox DHCP client. No custom command is needed to request a lease.
 
+## Repository layout
+
+- `rootfs/` mirrors the paths installed on the board.
+- `kernel/` contains the kernel configuration and device-tree fragment.
+- `scripts/` contains the image build tools; `tests/` contains smoke tests.
+- `docs/index.html` is shared by GitHub Pages and the board.
+
 ## Build from source
 
-On x86-64 Linux, install Python 3, curl, git, GNU make, GCC, binutils, bison, flex, bc, Perl and **squashfs-tools 4.7.5**. The script fetches and verifies the upstream NOR image and the Xuantie toolchain, then builds Linux at a pinned revision. Set `CROSS_COMPILE` to a previously installed Xuantie toolchain prefix to skip that download. Set `JOBS` to limit build concurrency.
+On x86-64 Linux, install Python 3, curl, git, GNU make, GCC, binutils, bison, flex, bc, Perl and **squashfs-tools 4.7.5**. The Makefile calls `build.sh`, which fetches and verifies the upstream NOR image and the Xuantie toolchain, then builds Linux at a pinned revision. Set `CROSS_COMPILE` to a previously installed Xuantie toolchain prefix to skip that download. Set `JOBS` to limit build concurrency or `OUT` to select the output directory.
 
 ```sh
-sh build.sh
-(cd dist && sha256sum -c SHA256SUMS)
+make test
+make
+make verify
 ```
 
 The build preserves the upstream bootloader and OpenSBI, takes the upstream DTB and adds only USB nodes, and leaves the stock SPI NOR transfer mode unchanged. It compiles the MUSB device controller, ConfigFS and ACM into Linux. The RV32 Svpbmt option is disabled because the tested board stalled at PLIC MMIO initialization with it enabled. The root filesystem adds an ACM getty without replacing the existing UART getty. The image skips the redundant overlay mount when the root is already an overlay. If JFFS2 cannot be mounted, boot continues without automatically erasing that partition.
 
-GitHub Actions builds one image. A push to `main` makes a test artifact; pushing a version tag such as `v0.1.0` publishes the verified image and checksum to Releases. Static RV32 service binaries are built from the pinned [Dropbear](https://matt.ucc.asn.au/dropbear/) and [BusyBox](https://busybox.net/) sources by `build-services.sh`; that script also records the BusyBox HTTP configuration and includes the license notices in the image.
+GitHub Actions builds one image. A push to `main` makes a test artifact; pushing a version tag such as `v0.1.0` publishes the verified image and checksum to Releases. Static RV32 service binaries are built from the pinned [Dropbear](https://matt.ucc.asn.au/dropbear/) and [BusyBox](https://busybox.net/) sources by `scripts/build-services.sh`; that script also records the BusyBox HTTP configuration and includes the license notices in the image.

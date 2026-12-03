@@ -2,10 +2,10 @@
 # Keep usb0's 169.254.194.200 unchanged. Only manage the lease alias.
 set -eu
 [ "${interface:-}" = usb0 ] || exit 1
-run=${NEKO_RUN:-/run}/neko-dhcp
+run=${NEKO_RUN:-/run}/usb-dhcp
 resolver=${NEKO_RUN:-/run}/resolv.conf
 sys=${NEKO_SYS:-/sys}
-alias=usb0:neko
+alias=usb0:dhcp
 umask 077
 mkdir -p "$run"
 

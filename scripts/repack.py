@@ -1,5 +1,5 @@
 from pathlib import Path
-import hashlib, re, struct
+import hashlib, re, stat, struct
 stock = Path('stock.img').read_bytes()
 expected = Path('official-SHA256SUMS').read_text().split()[0]
 assert len(stock) == 0x1000000 and hashlib.sha256(stock).hexdigest() == expected
@@ -13,13 +13,10 @@ if not Path('new.squashfs').exists():
     size, start = int(m[2]), int(m[3])
     itab = data[start:start+size]
     assert b'getty -L  ttyS1 115200 vt100' in itab and b'usb-acm' not in itab
-    itab += b'\n# YuzukiNeko development USB CDC ACM console\n::respawn:/usr/sbin/usb-acm-console\n'
-    script = Path('usb-acm-console').read_bytes()
-    assert not re.search(rb'^usr/sbin/usb-acm-console ', hdr, re.M)
+    itab += b'\n# YuzukiNeko development USB CDC ACM console\n::respawn:/usr/libexec/yuzukineko/usb-acm-console\n'
     new_itab = b'etc/inittab R %s %d %d 0' % (m[1], len(itab), len(data))
-    plus = b'usr/sbin/usb-acm-console R 1788632355 755 0 0 %d %d 0\n' % (len(script), len(data)+len(itab))
-    hdr = hdr[:m.start()] + new_itab + hdr[m.end():] + plus
-    data += itab + script
+    hdr = hdr[:m.start()] + new_itab + hdr[m.end():]
+    data += itab
     if Path('preserve-overlay').exists():
         # These upstream boot paths both erased the entire overlay on any mount error.
         for name, old, new in [
@@ -43,21 +40,36 @@ if not Path('new.squashfs').exists():
             entry = b'%s R %s %d %d 0' % (name, match[1], len(contents), len(data))
             hdr = hdr[:match.start()] + entry + hdr[match.end():]
             data += contents
-    # Add init wiring and service files; no SSH keys or passwords are included.
-    for name in ('usr/libexec', 'usr/libexec/neko', 'usr/share/neko-www', 'usr/share/neko-licenses'):
+    # Serve static files from Buildroot's existing web root; www-data must not own it.
+    hdr, count = re.subn(rb'^var/www D (\d+) 755 33 33$', rb'var/www D \1 755 0 0', hdr, flags=re.M)
+    assert count == 1
+    # The overlay paths in the repository are the final paths on the device.
+    overlay = Path('rootfs')
+    assert overlay.is_dir()
+    for p in sorted(overlay.rglob('*')):
+        name = p.relative_to(overlay).as_posix()
+        assert not p.is_symlink() and not any(c.isspace() for c in name), name
+        present = re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M)
+        mode = f'{stat.S_IMODE(p.stat().st_mode):o}'
+        if p.is_dir():
+            if not present:
+                hdr += f'{name} D 1788632355 755 0 0\n'.encode()
+        else:
+            assert p.is_file() and not present, name
+            contents = p.read_bytes()
+            hdr += f'{name} R 1788632355 {mode} 0 0 {len(contents)} {len(data)} 0\n'.encode()
+            data += contents
+    for name in ('usr/share/licenses', 'usr/share/licenses/dropbear', 'usr/share/licenses/busybox',
+                 'usr/share/doc', 'usr/share/doc/busybox'):
         if not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M):
             hdr += f'{name} D 1788632355 755 0 0\n'.encode()
     for name, local, mode in [
-        ('etc/init.d/S95neko-services', 'S95neko-services', '755'),
-        ('usr/sbin/neko-services', 'neko-services', '755'),
-        ('usr/libexec/neko/neko-dhcp', 'neko-dhcp', '755'),
-        ('usr/libexec/neko/dhcp-hook', 'dhcp-hook', '755'),
         ('usr/bin/dropbearmulti', 'services/dropbearmulti', '755'),
-        ('usr/libexec/neko/httpd', 'services/httpd', '755'),
-        ('usr/share/neko-www/index.html', 'index.html', '644'),
-        ('usr/share/neko-licenses/dropbear.LICENSE', 'services/dropbear.LICENSE', '644'),
-        ('usr/share/neko-licenses/busybox.LICENSE', 'services/busybox.LICENSE', '644'),
-        ('usr/share/neko-licenses/busybox-httpd.config', 'services/busybox-httpd.config', '644'),
+        ('usr/sbin/httpd', 'services/httpd', '755'),
+        ('var/www/index.html', 'index.html', '644'),
+        ('usr/share/licenses/dropbear/LICENSE', 'services/dropbear.LICENSE', '644'),
+        ('usr/share/licenses/busybox/LICENSE', 'services/busybox.LICENSE', '644'),
+        ('usr/share/doc/busybox/httpd.config', 'services/busybox-httpd.config', '644'),
     ]:
         assert not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M), name
         contents = Path(local).read_bytes()

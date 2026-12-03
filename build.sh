@@ -13,7 +13,7 @@ done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-sh "$src/build-rootfs.sh" "$work/base"
+sh "$src/scripts/build-rootfs.sh" "$work/base"
 commit=19af183557d96c176fa37cbb3788a089c1129dfd
 git init -q "$work/linux"
 git -C "$work/linux" fetch -q --depth=1 https://github.com/YuzukiHD/linux-mainline.git "$commit"
@@ -21,7 +21,7 @@ git -C "$work/linux" checkout -q --detach FETCH_HEAD
 test "$(git -C "$work/linux" rev-parse HEAD)" = "$commit"
 # Snapshot of the upstream defconfig at 95cd7466c948927af159c58593f7bca519f4c8a3.
 # Keep the existing checksum so a runner doesn't depend on a second upstream download.
-cp "$src/kernel-baseline.config" "$work/baseline.config"
+cp "$src/kernel/baseline.config" "$work/baseline.config"
 (cd "$work" && printf '%s  %s\n' 85ad6d1c683592f10fccacfdc0b309aabb6c38bb28b4ec258e2be7333c6f44f5 baseline.config | sha256sum -c -)
 if [ -z "${CROSS_COMPILE:-}" ]; then
     [ "$(uname -m)" = x86_64 ] || { echo 'Set CROSS_COMPILE to the Xuantie GCC prefix on a non-x86_64 host.' >&2; exit 1; }
@@ -41,8 +41,8 @@ export KBUILD_BUILD_TIMESTAMP='2026-12-03 00:00:00 UTC'
 mkdir "$work/kout"
 cd "$work/linux"
 cp "$work/baseline.config" "$work/kout/.config"
-scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel-usb.fragment"
-scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel-ecm.fragment"
+scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel/usb.fragment"
+scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel/ecm.fragment"
 make O="$work/kout" olddefconfig
 for key in ARCH_RV32I CC_OPTIMIZE_FOR_PERFORMANCE USB_MUSB_HDRC USB_MUSB_SUNXI USB_MUSB_DUAL_ROLE USB_GADGET USB_CONFIGFS USB_CONFIGFS_ACM CONFIGFS_FS PHY_SUN4I_USB IKCONFIG_PROC; do
     grep -Fx "CONFIG_$key=y" "$work/kout/.config"
@@ -54,7 +54,7 @@ done
 make O="$work/kout" -j"${JOBS:-8}" Image allwinner/sun252i-f101-yuzukineko.dtb
 boot="$work/kout/arch/riscv/boot"
 base="$work/base/YuzukiNeko-F101S3-Linux-RV32-USB-Console.img"
-python3 "$src/make-usb-dtb.py" "$work/kout/scripts/dtc/dtc" "$base" "$work" "$src/usb-nodes.dtsi"
-python3 "$src/replace-kernel.py" "$base" "$boot/Image" "$work/board.dtb" "$work/board.dts" "$out/$image"
+python3 "$src/scripts/make-usb-dtb.py" "$work/kout/scripts/dtc/dtc" "$base" "$work" "$src/kernel/usb-nodes.dtsi"
+python3 "$src/scripts/replace-kernel.py" "$base" "$boot/Image" "$work/board.dtb" "$work/board.dts" "$out/$image"
 cd "$out"
 sha256sum "$image" | tee SHA256SUMS

@@ -29,17 +29,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Test USB service startup
-        run: |
-          sh tests/usb-services.sh
-          sh tests/dhcp-hook.sh
-          sh tests/dhcp-client.sh
+        run: make test
       - name: Build and verify
         env:
           JOBS: '4'
         run: |
-          sh build.sh
-          cd dist
-          sha256sum -c SHA256SUMS
+          make
+          make verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: yuzukineko-f101s3-rv32-usb

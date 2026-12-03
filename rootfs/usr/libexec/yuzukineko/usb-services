@@ -7,9 +7,9 @@ keys=${NEKO_KEYS:-/etc/dropbear}
 host_key="$keys/dropbear_ed25519_host_key"
 dropbear=${NEKO_DROPBEAR:-/usr/sbin/dropbear}
 dropbearkey=${NEKO_DROPBEARKEY:-/usr/bin/dropbearkey}
-programs=${NEKO_PROGRAMS:-/usr/libexec/neko}
-www=${NEKO_WWW:-/usr/share/neko-www}
-dhcp=${NEKO_DHCP:-/usr/libexec/neko/neko-dhcp}
+httpd=${NEKO_HTTPD:-/usr/sbin/httpd}
+www=${NEKO_WWW:-/var/www}
+dhcp=${NEKO_DHCP:-/usr/libexec/yuzukineko/usb-dhcp}
 
 usb_ready() {
     for item in "$sys"/class/net/*; do
@@ -33,13 +33,13 @@ prepare_key() {
 }
 until usb_ready; do sleep 2; done
 # DHCP is asynchronous and must not delay offline management.
-"$dhcp" start || logger -t neko-services 'USB DHCP could not start'
-"$programs/httpd" -f -p "0.0.0.0:80" -h "$www" -u 65534:65534 &
-echo "$!" >"$runtime/neko-httpd.pid"
+"$dhcp" start || logger -t usb-services 'USB DHCP could not start'
+"$httpd" -f -p "0.0.0.0:80" -h "$www" -u www-data:www-data &
+echo "$!" >"$runtime/httpd.pid"
 if ! prepare_key; then
-    logger -t neko-services 'Unable to create a persistent SSH host key; SSH not started'
+    logger -t usb-services 'Unable to create a persistent SSH host key; SSH not started'
     exit 1
 fi
 # Dropbear rejects blank passwords by default. Do not pass -B.
 # The init script tracks our own PID; exec lets it stop the listening SSH process.
-exec "$dropbear" -F -p "0.0.0.0:22" -r "$host_key" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"
+exec "$dropbear" -F -p "0.0.0.0:22" -r "$host_key" -j -k -T 3 -I 300 -P "$runtime/dropbear.pid"

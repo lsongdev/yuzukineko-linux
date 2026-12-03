@@ -6,7 +6,7 @@ pid=
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null || true; rm -rf "$testdir"' EXIT
 export NEKO_SYS="$testdir/sys" NEKO_RUN="$testdir/run"
 export NEKO_KEYS="$testdir/keys" NEKO_PROGRAMS="$testdir/bin" NEKO_WWW="$testdir/www"
-export NEKO_DHCP="$NEKO_PROGRAMS/dhcp"
+export NEKO_DHCP="$NEKO_PROGRAMS/dhcp" NEKO_HTTPD="$NEKO_PROGRAMS/httpd"
 export NEKO_DROPBEAR="$NEKO_PROGRAMS/dropbear" NEKO_DROPBEARKEY="$NEKO_PROGRAMS/dropbearkey"
 export TRACE="$testdir/trace"
 mkdir -p "$NEKO_SYS/class/net/usb0" "$NEKO_RUN" "$NEKO_PROGRAMS"
@@ -39,7 +39,7 @@ cat >"$NEKO_PROGRAMS/dropbear" <<'STUB'
 printf 'dropbear %s\n' "$*" >>"$TRACE"
 STUB
 chmod +x "$NEKO_PROGRAMS"/*
-PATH="$NEKO_PROGRAMS:$PATH" sh "$base/neko-services" &
+PATH="$NEKO_PROGRAMS:$PATH" sh "$base/rootfs/usr/libexec/yuzukineko/usb-services" &
 pid=$!
 sleep 0.1
 test ! -s "$TRACE"
@@ -51,6 +51,7 @@ done
 wait "$pid"
 pid=
 grep -Fx 'dhcp start' "$TRACE"
+grep -Fx "httpd -f -p 0.0.0.0:80 -h $NEKO_WWW -u www-data:www-data" "$TRACE"
 test -s "$NEKO_KEYS/dropbear_ed25519_host_key"
 grep -q '^dropbear .*0[.]0[.]0[.]0:22 .*dropbear_ed25519_host_key -j -k ' "$TRACE"
 grep -q '^dropbearkey -t ed25519 -f .*dropbear_ed25519_host_key[.]new[.]' "$TRACE"
