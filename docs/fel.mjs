@@ -5,6 +5,14 @@ export const FEL_USB = { vendorId: 0x1f3a, productId: 0xefe8 };
 export const NOR_SIZE = 16 * 1024 * 1024;
 const SPI = 0x28000, COMMAND = 0x29000, BUFFER = 0x2a000, CHUNK = 8192;
 const END = 0, INIT = 1, SELECT = 2, DESELECT = 3, FAST = 4, TX = 5, RX = 6, WAIT = 7;
+// xfel F101 payload_write32 with the watchdog register and reset value appended.
+const RESET = Uint8Array.of(
+  0x37, 0x03, 0x40, 0x00, 0x73, 0x20, 0x03, 0x7c, 0x0f, 0x10, 0x00, 0x00,
+  0x09, 0xa0, 0x97, 0x02, 0x00, 0x00, 0x93, 0x82, 0xe2, 0x01, 0x83, 0xa2,
+  0x02, 0x00, 0x17, 0x03, 0x00, 0x00, 0x13, 0x03, 0x63, 0x01, 0x03, 0x23,
+  0x03, 0x00, 0x23, 0xa0, 0x62, 0x00, 0x82, 0x80,
+  0xa8, 0x00, 0x05, 0x02, 0x01, 0x00, 0xaa, 0x16,
+);
 const ascii = (bytes) => String.fromCharCode(...bytes);
 const le = (word) => [word & 255, (word >>> 8) & 255, (word >>> 16) & 255, word >>> 24];
 const spiAddress = (op, address) => [op, (address >>> 16) & 255, (address >>> 8) & 255, address & 255];
@@ -28,6 +36,7 @@ export class F101Nor {
   #in;
   #out;
   #geometry;
+  #scratchpad;
 
   constructor(device) {
     this.#device = device;
@@ -58,6 +67,7 @@ export class F101Nor {
     const id = new DataView(version.buffer).getUint32(8, true);
     if (id !== 0x00193700) throw new Error(`Unsupported chip ID 0x${id.toString(16)}.`);
 
+    this.#scratchpad = new DataView(version.buffer).getUint32(20, true);
     await this.#writeRam(SPI, spiHelper);
     await this.#run([INIT, END]);
     const [manufacturer, type, density] = await this.#spiRead([0x9f], 3);
@@ -179,7 +189,33 @@ export class F101Nor {
     return { ...eraseTypes[0], pageSize };
   }
 
-  async flash(image, progress) {
+  async reset(usb) {
+    if (!this.#geometry || this.#scratchpad !== 0x20000) throw new Error("Unexpected F101 reset address.");
+    await this.#writeRam(this.#scratchpad, RESET);
+    const listener = new AbortController();
+    let disconnected = false;
+    usb.addEventListener("disconnect", event => {
+      if (event.device === this.#device) disconnected = true;
+    }, { signal: listener.signal });
+    try {
+      // USB can disconnect after the ROM receives EXEC and before it sends status.
+      const command = Uint8Array.of(...le(0x102), ...le(this.#scratchpad), ...le(0), ...le(0));
+      await this.#header(0x12, command.length);
+      await this.#sendBulk(command);
+      try {
+        await this.#ack();
+        await this.#receive(8);
+      } catch (error) {
+        // Give the USB disconnect event time to arrive independently of the failed transfer.
+        if (!disconnected) await new Promise(resolve => setTimeout(resolve, 500));
+        if (!disconnected) throw error;
+      }
+    } finally {
+      listener.abort();
+    }
+  }
+
+  async flash(image, progress, { verify = true } = {}) {
     if (!this.#geometry || image.byteLength !== NOR_SIZE) throw new Error("A verified 16 MiB target and image are required.");
     const { erase, sectorSize, pageSize } = this.#geometry;
     // Do not unlock a protected chip or write nonvolatile status registers.
@@ -208,6 +244,8 @@ export class F101Nor {
       }
       progress("Writing", end);
     }
+
+    if (!verify) return;
 
     for (let address = 0; address < NOR_SIZE; address += CHUNK) {
       const actual = await this.#readNor(address, CHUNK);

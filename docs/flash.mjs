@@ -6,11 +6,15 @@ const write = byId("write-board");
 const files = byId("flash-files");
 const image = byId("flash-image");
 const checksums = byId("flash-checksums");
+const verify = byId("flash-verify");
+const reset = byId("flash-reset");
 const confirm = byId("flash-confirm");
 const status = byId("flash-status");
 const progress = byId("flash-progress");
 const supported = window.isSecureContext && navigator.usb && crypto.subtle;
 const releaseImage = "YuzukiNeko-F101S3-RV32-USB.img";
+const releaseRoot = "https://github.com/lsongdev/yuzukineko-linux/releases/download/";
+const releaseAPI = "https://api.github.com/repos/lsongdev/yuzukineko-linux/releases/latest";
 let board;
 let device;
 let busy = false;
@@ -20,6 +24,28 @@ function render() {
   connect.disabled = !supported || busy || Boolean(board);
   files.disabled = !board || busy;
   write.disabled = !board || busy || !image.files.length || !checksums.files.length || !confirm.checked;
+}
+
+async function showReleaseDownloads() {
+  const response = await fetch(releaseAPI, {
+    credentials: "omit",
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return;
+  const release = await response.json();
+  if (!Array.isArray(release.assets) || !/^v[0-9]+(?:\.[0-9]+){2}(?:[-.][a-z0-9.]+)?$/i.test(release.tag_name)) return;
+  const prefix = releaseRoot + encodeURIComponent(release.tag_name) + "/";
+  const downloads = [[releaseImage, release.tag_name + " image"], ["SHA256SUMS", "SHA256SUMS"]];
+  const links = [];
+  for (const [name, label] of downloads) {
+    const asset = release.assets.find(file => file.name === name);
+    if (asset?.browser_download_url !== prefix + name) return;
+    const link = document.createElement("a");
+    link.href = asset.browser_download_url;
+    link.textContent = label;
+    links.push(link);
+  }
+  byId("release-downloads").replaceChildren(links[0], " · ", links[1]);
 }
 
 async function releaseBytes(file, manifest) {
@@ -81,7 +107,7 @@ connect.addEventListener("click", async () => {
 });
 
 files.addEventListener("change", event => {
-  if (event.target !== confirm) confirm.checked = false;
+  if (event.target === image || event.target === checksums) confirm.checked = false;
   render();
 });
 
@@ -93,6 +119,8 @@ function preventExit(event) {
 write.addEventListener("click", async () => {
   if (write.disabled) return;
   const target = board;
+  const verifyWrite = verify.checked;
+  const resetAfterWrite = reset.checked;
   busy = true;
   progress.hidden = true;
   render();
@@ -107,12 +135,23 @@ write.addEventListener("click", async () => {
     let last = "";
     await target.flash(bytes, (phase, count) => {
       const percent = Math.floor(count * 100 / NOR_SIZE);
-      progress.value = (phases[phase] * 100 + percent) / 3;
+      progress.value = (phases[phase] * 100 + percent) / (verifyWrite ? 3 : 2);
       const message = `${phase}… ${percent}%`;
       if (message !== last) status.textContent = last = message;
-    });
+    }, { verify: verifyWrite });
+    const result = verifyWrite ? "Flashed. Full readback matched." : "Flashed. Readback skipped.";
+    if (resetAfterWrite) {
+      status.textContent = `${result} Sending reset…`;
+      try {
+        await target.reset(navigator.usb);
+        status.textContent = `${result} Reset sent.`;
+      } catch (error) {
+        status.textContent = `${result} Reset could not be confirmed. Unplug and reconnect without holding FEL. ${error.message}`;
+      }
+    } else {
+      status.textContent = `${result} Unplug and reconnect without holding FEL to boot.`;
+    }
     await closeBoard();
-    status.textContent = "Complete. Every byte matched on readback. Unplug and reconnect without holding FEL.";
   } catch (error) {
     if (writing) {
       await closeBoard();
@@ -129,3 +168,4 @@ write.addEventListener("click", async () => {
 });
 
 render();
+void showReleaseDownloads().catch(() => {});
