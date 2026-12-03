@@ -1,10 +1,12 @@
 # YuzukiNeko Linux
 
-Linux for the **YuzukiNeko F101S3 with 16 MiB PSRAM and 16 MiB SPI NOR**. One RV32 image includes USB serial (CDC ACM), USB Ethernet (CDC ECM), Dropbear SSH, and a small HTTP status page. You only need a USB-C data cable; no TTL adapter is required for normal setup.
+[Project homepage](https://lsong.org/yuzukineko-linux/)
+
+Linux for the **YuzukiNeko F101S3 with 16 MiB PSRAM and 16 MiB SPI NOR**. One RV32 image includes USB serial (CDC ACM), USB Ethernet (CDC ECM), Dropbear SSH, and a lightweight HTTP homepage. You only need a USB-C data cable; no TTL adapter is required for normal setup.
 
 ## 1. Download and verify
 
-Download `YuzukiNeko-F101S3-RV32-USB.img` and `SHA256SUMS` from [Releases](https://github.com/lsongdev/yuzukineko-linux/releases/latest). The repository is private; sign in with an account that has access. Keep both files in the same directory and verify the image before flashing:
+Download `YuzukiNeko-F101S3-RV32-USB.img` and `SHA256SUMS` from [Releases](https://github.com/lsongdev/yuzukineko-linux/releases/latest). Keep both files in the same directory and verify the image before flashing:
 
 ```sh
 # macOS
