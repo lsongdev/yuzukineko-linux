@@ -1,18 +1,17 @@
 #!/bin/sh
-# Start the YuzukiNeko USB CDC ACM console while leaving UART1 alone.
+# Start the USB serial console and optional Ethernet link.
 set -eu
 sys=${NEKO_SYS:-/sys}
 dev=${NEKO_DEV:-/dev}
 fail() { echo "usb-acm-console: $*" >&2; sleep 10; exit 1; }
 wait_for() {
     n=0
-    while ! test -e "$1"; do
+    while [ ! -e "$1" ]; do
         n=$((n+1))
         [ "$n" -lt 10 ] || return 1
         sleep 1
     done
 }
-# The default kernel is already built with CONFIG_USB_CONFIGFS_ACM.
 if [ ! -d "$sys/kernel/config/usb_gadget" ]; then
     mount -t configfs configfs "$sys/kernel/config" || fail 'cannot mount configfs'
 fi
@@ -23,14 +22,45 @@ for mode in "$sys"/devices/platform/soc/4100000.usb/musb-hdrc.*.auto/mode; do
     fi
     break
 done
-if [ ! -w "$mode" ]; then fail 'USB role control was not found'; fi
+[ -w "$mode" ] || fail 'USB role control was not found'
 udc=${mode%/mode}; udc=${udc##*/}
 wait_for "$sys/class/udc/$udc" || fail 'USB device controller was not found'
 gadget="$sys/kernel/config/usb_gadget/yuzukineko_console"
 mkdir -p "$gadget" || fail 'cannot create USB gadget'
 cd "$gadget"
+add_ecm() {
+    mkdir -p functions/ecm.usb0 &&
+        echo 02:4e:45:4b:4f:01 >functions/ecm.usb0/dev_addr &&
+        echo 02:4e:45:4b:4f:02 >functions/ecm.usb0/host_addr &&
+        ln -s "$gadget/functions/ecm.usb0" configs/c.1/ecm.usb0
+}
+address_ecm() {
+    n=0
+    while [ "$n" -lt 10 ]; do
+        for item in "$sys"/class/net/*; do
+            [ -r "$item/address" ] || continue
+            [ "$(cat "$item/address")" = 02:4e:45:4b:4f:01 ] || continue
+            if ifconfig "${item##*/}" 169.254.194.200 netmask 255.255.0.0 up; then
+                return 0
+            fi
+        done
+        n=$((n+1))
+        sleep 1
+    done
+    return 1
+}
+fallback_acm() {
+    echo 'usb-acm-console: ECM unavailable; using ACM only' >&2
+    if [ -n "$(cat UDC)" ]; then
+        printf '\n' >UDC || fail 'cannot unbind composite gadget'
+    fi
+    rm -f configs/c.1/ecm.usb0 || fail 'cannot remove ECM link'
+    if [ -d functions/ecm.usb0 ]; then
+        rmdir functions/ecm.usb0 || echo 'usb-acm-console: cannot remove unused ECM function' >&2
+    fi
+    echo "$udc" >UDC || fail 'cannot bind ACM gadget'
+}
 if [ -z "$(cat UDC)" ]; then
-    # Same development gadget IDs as the board author's ACM example.
     echo 0x1d6b >idVendor
     echo 0x0104 >idProduct
     mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/acm.usb0
@@ -38,10 +68,11 @@ if [ -z "$(cat UDC)" ]; then
     echo 'YuzukiNeko Linux Console' >strings/0x409/product
     echo 'USB serial console' >configs/c.1/strings/0x409/configuration
     [ -L configs/c.1/acm.usb0 ] || ln -s "$gadget/functions/acm.usb0" configs/c.1/
-    echo "$udc" >UDC || fail 'cannot bind USB gadget'
+    if ! add_ecm || ! echo "$udc" >UDC || ! address_ecm; then
+        fallback_acm
+    fi
 fi
 wait_for "$dev/ttyGS0" || fail 'ttyGS0 was not created'
 if [ "${1:-}" = --setup-only ]; then exit 0; fi
-# A disconnected tty can exit immediately on some hosts; wait for enumeration.
 while [ "$(cat "$sys/class/udc/$udc/state")" != configured ]; do sleep 1; done
 exec /sbin/getty -L ttyGS0 115200 vt100

@@ -43,6 +43,24 @@ if not Path('new.squashfs').exists():
             entry = b'%s R %s %d %d 0' % (name, match[1], len(contents), len(data))
             hdr = hdr[:match.start()] + entry + hdr[match.end():]
             data += contents
+    # Add init wiring and service files; no SSH keys or passwords are included.
+    for name in ('usr/libexec', 'usr/libexec/neko', 'usr/share/neko-www', 'usr/share/neko-licenses'):
+        if not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M):
+            hdr += f'{name} D 1788632355 755 0 0\n'.encode()
+    for name, local, mode in [
+        ('etc/init.d/S95neko-services', 'S95neko-services', '755'),
+        ('usr/sbin/neko-services', 'neko-services', '755'),
+        ('usr/libexec/neko/dropbearmulti', 'services/dropbearmulti', '755'),
+        ('usr/libexec/neko/httpd', 'services/httpd', '755'),
+        ('usr/share/neko-www/index.html', 'index.html', '644'),
+        ('usr/share/neko-licenses/dropbear.LICENSE', 'services/dropbear.LICENSE', '644'),
+        ('usr/share/neko-licenses/busybox.LICENSE', 'services/busybox.LICENSE', '644'),
+        ('usr/share/neko-licenses/busybox-httpd.config', 'services/busybox-httpd.config', '644'),
+    ]:
+        assert not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M), name
+        contents = Path(local).read_bytes()
+        hdr += f'{name} R 1788632355 {mode} 0 0 {len(contents)} {len(data)} 0\n'.encode()
+        data += contents
     Path('new.pf').write_bytes(hdr + marker + data)
 else:
     root = Path('new.squashfs').read_bytes()

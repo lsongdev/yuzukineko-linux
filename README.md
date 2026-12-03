@@ -1,17 +1,10 @@
-# YuzukiNeko Linux USB console
+# YuzukiNeko Linux
 
-Linux images for the **YuzukiNeko F101S3 with 16 MiB PSRAM and 16 MiB SPI NOR**. Both images run RV32 Linux and provide a USB serial console. The ECM image also adds a direct USB Ethernet link. USB serial and Ethernet were tested together on a physical board connected to a Mac.
+Linux for the **YuzukiNeko F101S3 with 16 MiB PSRAM and 16 MiB SPI NOR**. One RV32 image includes USB serial (CDC ACM), USB Ethernet (CDC ECM), Dropbear SSH, and a small HTTP status page. You only need a USB-C data cable; no TTL adapter is required for normal setup.
 
 ## 1. Download and verify
 
-Open a successful [Build image workflow run](https://github.com/lsongdev/yuzukineko-linux/actions/workflows/build.yml) and download one artifact. The repository is private, so you must be signed in and have access.
-
-| Artifact | Image inside | Choose it for |
-| --- | --- | --- |
-| `yuzukineko-f101s3-rv32-usb-serial` | `YuzukiNeko-F101S3-Linux-RV32-USB-Console.img` | USB serial login only |
-| `yuzukineko-f101s3-rv32-usb-ecm` | `YuzukiNeko-F101S3-Linux-RV32-USB-Console-ECM.img` | USB serial and direct USB networking |
-
-Unzip the artifact and verify the image from that directory before flashing:
+Download `YuzukiNeko-F101S3-RV32-USB.img` and `SHA256SUMS` from [Releases](https://github.com/lsongdev/yuzukineko-linux/releases/latest). The repository is private; sign in with an account that has access. Keep both files in the same directory and verify the image before flashing:
 
 ```sh
 # macOS
@@ -30,8 +23,7 @@ sha256sum -c SHA256SUMS
 3. Write the `.img`, read it back, and reset only if the files match:
 
 ```sh
-image=YuzukiNeko-F101S3-Linux-RV32-USB-Console-ECM.img
-# For serial only, use YuzukiNeko-F101S3-Linux-RV32-USB-Console.img instead.
+image=YuzukiNeko-F101S3-RV32-USB.img
 xfel spinor write 0x0 "$image" &&
 xfel spinor read 0x0 0x1000000 neko-readback.img &&
 cmp "$image" neko-readback.img &&
@@ -53,7 +45,7 @@ On Linux, look for a new `/dev/ttyACM*` port and use the same terminal settings.
 
 If no USB serial port appears, make sure the cable carries data and the board did not boot into FEL. To see the early boot log, use the physical **3.3 V UART1**: adapter RX to board `PB0` (TX), adapter TX to `PB1` (RX), and GND to GND. Leave the adapter's VCC disconnected and check the pins against your board revision's schematic.
 
-## 4. Use USB Ethernet (ECM image only)
+## 4. Use USB Ethernet, HTTP, and SSH
 
 On macOS, allow the new USB Ethernet interface to self-assign an IPv4 link-local address. The board uses **`169.254.194.200`**. Test the link from the Mac:
 
@@ -63,7 +55,13 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-**SSH, Dropbear, and HTTP are not included in either image.** A successful ping only confirms the USB network link. Install and configure any services separately. The image does not set a gateway, run DHCP, or enable Internet Sharing. The ECM build omits media, MMC/SD, and dynamic debug support to fit the 6 MiB kernel slot.
+Open [http://169.254.194.200:8080/](http://169.254.194.200:8080/) to see the status page. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
+
+```sh
+ssh root@169.254.194.200
+```
+
+There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen only on the board's USB Ethernet address. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
 
 ## Build from source
 
@@ -72,10 +70,8 @@ On x86-64 Linux, install Python 3, curl, git, GNU make, GCC, binutils, bison, fl
 ```sh
 sh build.sh
 (cd dist && sha256sum -c SHA256SUMS)
-
-# Optional, USB serial plus Ethernet:
-sh build.sh dist-ecm ecm
-(cd dist-ecm && sha256sum -c SHA256SUMS)
 ```
 
-The build preserves the upstream bootloader and OpenSBI, takes the upstream DTB and adds only USB nodes, and leaves the stock SPI NOR transfer mode unchanged. It compiles the MUSB device controller, ConfigFS and ACM into Linux. The RV32 Svpbmt option is disabled because the tested board stalled at PLIC MMIO initialization with it enabled. The root filesystem adds an ACM getty without replacing the existing UART getty. Both profiles skip the redundant overlay mount when the root is already an overlay. If JFFS2 cannot be mounted, boot continues without automatically erasing that partition.
+The build preserves the upstream bootloader and OpenSBI, takes the upstream DTB and adds only USB nodes, and leaves the stock SPI NOR transfer mode unchanged. It compiles the MUSB device controller, ConfigFS and ACM into Linux. The RV32 Svpbmt option is disabled because the tested board stalled at PLIC MMIO initialization with it enabled. The root filesystem adds an ACM getty without replacing the existing UART getty. The image skips the redundant overlay mount when the root is already an overlay. If JFFS2 cannot be mounted, boot continues without automatically erasing that partition.
+
+GitHub Actions builds one image. A push to `main` makes a test artifact; pushing a version tag such as `v0.1.0` publishes the verified image and checksum to Releases. Static RV32 service binaries are built from the pinned [Dropbear](https://matt.ucc.asn.au/dropbear/) and [BusyBox](https://busybox.net/) sources by `build-services.sh`; that script also records the BusyBox HTTP configuration and includes the license notices in the image.

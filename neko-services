@@ -1,0 +1,45 @@
+#!/bin/sh
+# No default network credential. Both services listen on the USB IPv4 address only.
+set -eu
+address=169.254.194.200
+runtime=${NEKO_RUN:-/run}
+sys=${NEKO_SYS:-/sys}
+shadow=${NEKO_SHADOW:-/etc/shadow}
+keys=${NEKO_KEYS:-/etc/neko-ssh}
+programs=${NEKO_PROGRAMS:-/usr/libexec/neko}
+www=${NEKO_WWW:-/usr/share/neko-www}
+
+usb_ready() {
+    for item in "$sys"/class/net/*; do
+        [ -r "$item/address" ] || continue
+        [ "$(cat "$item/address")" = '02:4e:45:4b:4f:01' ] || continue
+        ifconfig "${item##*/}" 2>/dev/null | grep -Eq "inet (addr:)?169[.]254[.]194[.]200([[:space:]]|$)" && return 0
+    done
+    return 1
+}
+password_set() {
+    # A valid, unlocked salted crypt hash is required. Never print it.
+    awk -F: '$1=="root" && $2 ~ /^\$[^:]+\$/ { found=1 } END { exit !found }' "$shadow"
+}
+prepare_key() {
+    [ -s "$keys/host_ed25519" ] && return 0
+    (
+        umask 077
+        mkdir -p "$keys" || exit 1
+        candidate="$keys/host_ed25519.new.$$"
+        trap 'rm -f "$candidate"' EXIT
+        "$programs/dropbearmulti" dropbearkey -t ed25519 -f "$candidate" >/dev/null 2>&1 || exit 1
+        [ -s "$candidate" ] || exit 1
+        mv "$candidate" "$keys/host_ed25519"
+    )
+}
+until usb_ready; do sleep 2; done
+"$programs/httpd" -f -p "$address:8080" -h "$www" -u 65534:65534 &
+echo "$!" >"$runtime/neko-httpd.pid"
+until password_set; do sleep 2; done
+if ! prepare_key; then
+    logger -t neko-services 'Unable to create a persistent SSH host key; SSH not started'
+    exit 1
+fi
+# The init script tracks our own PID; exec lets it stop the listening SSH process.
+exec "$programs/dropbearmulti" dropbear -F -p "$address:22" -r "$keys/host_ed25519" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"

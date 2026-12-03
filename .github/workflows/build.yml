@@ -3,6 +3,7 @@ name: Build image
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -11,17 +12,13 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [serial, ecm]
     container: debian:trixie
     timeout-minutes: 25
     steps:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential ca-certificates curl git python3 bison flex bc perl xz-utils liblz4-1 libzstd1 zlib1g
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git python3 bison flex bc perl xz-utils bzip2 liblz4-1 libzstd1 zlib1g
           curl -fLsS --retry 2 https://deb.debian.org/debian/pool/main/s/squashfs-tools/squashfs-tools_4.7.5-1_amd64.deb -o squash.deb
           curl -fLsS --retry 2 https://deb.debian.org/debian/pool/main/l/lzo2/liblzo2-2_2.10-3+b1_amd64.deb -o lzo.deb
           echo 'dec4d4909c86767964a7097ec8ee6256a32f989d51e7a1da4b75997584c351f4  squash.deb' | sha256sum -c -
@@ -31,19 +28,46 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Test USB service startup
+        run: sh tests/usb-services.sh
       - name: Build and verify
         env:
           JOBS: '4'
-          PROFILE: ${{ matrix.profile }}
         run: |
-          sh build.sh dist "$PROFILE"
+          sh build.sh
           cd dist
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: yuzukineko-f101s3-rv32-usb-${{ matrix.profile }}
+          name: yuzukineko-f101s3-rv32-usb
           path: |
             dist/*.img
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: yuzukineko-f101s3-rv32-usb
+          path: dist
+      - name: Verify and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; not replacing assets."
+            exit 0
+          fi
+          gh release create "$TAG" --verify-tag --generate-notes \
+            YuzukiNeko-F101S3-RV32-USB.img SHA256SUMS
