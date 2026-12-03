@@ -7,6 +7,7 @@ trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null || true; rm -rf "$testdir"' EXIT
 export NEKO_SYS="$testdir/sys" NEKO_RUN="$testdir/run"
 export NEKO_KEYS="$testdir/keys" NEKO_PROGRAMS="$testdir/bin" NEKO_WWW="$testdir/www"
 export NEKO_DHCP="$NEKO_PROGRAMS/dhcp"
+export NEKO_DROPBEAR="$NEKO_PROGRAMS/dropbear" NEKO_DROPBEARKEY="$NEKO_PROGRAMS/dropbearkey"
 export TRACE="$testdir/trace"
 mkdir -p "$NEKO_SYS/class/net/usb0" "$NEKO_RUN" "$NEKO_PROGRAMS"
 : >"$TRACE"
@@ -27,13 +28,15 @@ cat >"$NEKO_PROGRAMS/httpd" <<'STUB'
 #!/bin/sh
 printf 'httpd %s\n' "$*" >>"$TRACE"
 STUB
-cat >"$NEKO_PROGRAMS/dropbearmulti" <<'STUB'
+cat >"$NEKO_PROGRAMS/dropbearkey" <<'STUB'
 #!/bin/sh
-printf '%s\n' "$*" >>"$TRACE"
-if [ "$1" = dropbearkey ]; then
-    for keyfile do :; done
-    printf 'mock host key\n' >"$keyfile"
-fi
+printf 'dropbearkey %s\n' "$*" >>"$TRACE"
+for keyfile do :; done
+printf 'mock host key\n' >"$keyfile"
+STUB
+cat >"$NEKO_PROGRAMS/dropbear" <<'STUB'
+#!/bin/sh
+printf 'dropbear %s\n' "$*" >>"$TRACE"
 STUB
 chmod +x "$NEKO_PROGRAMS"/*
 PATH="$NEKO_PROGRAMS:$PATH" sh "$base/neko-services" &
@@ -48,7 +51,8 @@ done
 wait "$pid"
 pid=
 grep -Fx 'dhcp start' "$TRACE"
-test -s "$NEKO_KEYS/host_ed25519"
-grep -q '^dropbear .*0[.]0[.]0[.]0:22 .* -j -k ' "$TRACE"
+test -s "$NEKO_KEYS/dropbear_ed25519_host_key"
+grep -q '^dropbear .*0[.]0[.]0[.]0:22 .*dropbear_ed25519_host_key -j -k ' "$TRACE"
+grep -q '^dropbearkey -t ed25519 -f .*dropbear_ed25519_host_key[.]new[.]' "$TRACE"
 if grep -Eq '^dropbear .* (-B|-s|-g)([[:space:]]|$)' "$TRACE"; then exit 1; fi
 echo 'USB-only startup trigger and standard Dropbear authentication flags: OK'

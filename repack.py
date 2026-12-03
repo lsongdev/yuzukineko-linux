@@ -52,7 +52,7 @@ if not Path('new.squashfs').exists():
         ('usr/sbin/neko-services', 'neko-services', '755'),
         ('usr/libexec/neko/neko-dhcp', 'neko-dhcp', '755'),
         ('usr/libexec/neko/dhcp-hook', 'dhcp-hook', '755'),
-        ('usr/libexec/neko/dropbearmulti', 'services/dropbearmulti', '755'),
+        ('usr/bin/dropbearmulti', 'services/dropbearmulti', '755'),
         ('usr/libexec/neko/httpd', 'services/httpd', '755'),
         ('usr/share/neko-www/index.html', 'index.html', '644'),
         ('usr/share/neko-licenses/dropbear.LICENSE', 'services/dropbear.LICENSE', '644'),
@@ -63,6 +63,12 @@ if not Path('new.squashfs').exists():
         contents = Path(local).read_bytes()
         hdr += f'{name} R 1788632355 {mode} 0 0 {len(contents)} {len(data)} 0\n'.encode()
         data += contents
+    for name, target in [
+        ('usr/sbin/dropbear', '../bin/dropbearmulti'),
+        ('usr/bin/dropbearkey', 'dropbearmulti'),
+    ]:
+        assert not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M), name
+        hdr += f'{name} S 1788632355 777 0 0 {target}\n'.encode()
     Path('new.pf').write_bytes(hdr + marker + data)
 else:
     root = Path('new.squashfs').read_bytes()

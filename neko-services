@@ -3,7 +3,10 @@
 set -eu
 runtime=${NEKO_RUN:-/run}
 sys=${NEKO_SYS:-/sys}
-keys=${NEKO_KEYS:-/etc/neko-ssh}
+keys=${NEKO_KEYS:-/etc/dropbear}
+host_key="$keys/dropbear_ed25519_host_key"
+dropbear=${NEKO_DROPBEAR:-/usr/sbin/dropbear}
+dropbearkey=${NEKO_DROPBEARKEY:-/usr/bin/dropbearkey}
 programs=${NEKO_PROGRAMS:-/usr/libexec/neko}
 www=${NEKO_WWW:-/usr/share/neko-www}
 dhcp=${NEKO_DHCP:-/usr/libexec/neko/neko-dhcp}
@@ -17,15 +20,15 @@ usb_ready() {
     return 1
 }
 prepare_key() {
-    [ -s "$keys/host_ed25519" ] && return 0
+    [ -s "$host_key" ] && return 0
     (
         umask 077
         mkdir -p "$keys" || exit 1
-        candidate="$keys/host_ed25519.new.$$"
+        candidate="$host_key.new.$"
         trap 'rm -f "$candidate"' EXIT
-        "$programs/dropbearmulti" dropbearkey -t ed25519 -f "$candidate" >/dev/null 2>&1 || exit 1
+        "$dropbearkey" -t ed25519 -f "$candidate" >/dev/null 2>&1 || exit 1
         [ -s "$candidate" ] || exit 1
-        mv "$candidate" "$keys/host_ed25519"
+        mv "$candidate" "$host_key"
     )
 }
 until usb_ready; do sleep 2; done
@@ -39,4 +42,4 @@ if ! prepare_key; then
 fi
 # Dropbear rejects blank passwords by default. Do not pass -B.
 # The init script tracks our own PID; exec lets it stop the listening SSH process.
-exec "$programs/dropbearmulti" dropbear -F -p "0.0.0.0:22" -r "$keys/host_ed25519" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"
+exec "$dropbear" -F -p "0.0.0.0:22" -r "$host_key" -j -k -T 3 -I 300 -P "$runtime/neko-dropbear.pid"
