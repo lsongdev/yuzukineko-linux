@@ -93,3 +93,8 @@ make verify
 The build preserves the upstream bootloader and OpenSBI, takes the upstream DTB and adds only USB nodes, and leaves the stock SPI NOR transfer mode unchanged. It compiles the MUSB device controller, ConfigFS and ACM into Linux. The RV32 Svpbmt option is disabled because the tested board stalled at PLIC MMIO initialization with it enabled. The root filesystem adds an ACM getty without replacing the existing UART getty. The image skips the redundant overlay mount when the root is already an overlay. If JFFS2 cannot be mounted, boot continues without automatically erasing that partition.
 
 GitHub Actions builds one image. A push to `main` makes a test artifact; pushing a version tag such as `v0.1.0` publishes the verified image and checksum to Releases. Static RV32 service binaries are built from the pinned [Dropbear](https://matt.ucc.asn.au/dropbear/) and [BusyBox](https://busybox.net/) sources by `scripts/build-services.sh`; that script also records the BusyBox HTTP configuration and includes the license notices in the image.
+
+## Experimental microSD support
+
+[Build and test the experimental SD driver](docs/sd-experiment.md).
+MMC remains disabled in the default NOR image.

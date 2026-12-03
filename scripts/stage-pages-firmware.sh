@@ -27,7 +27,7 @@ if payload.stat().st_size != 16 * 1024 * 1024 or checksums.stat().st_size > 6553
     raise SystemExit("Unexpected release asset size")
 pattern = re.compile(r"([0-9a-f]{64})[ \t]+\*?" + re.escape(image), re.I)
 matches = [match for line in checksums.read_text().splitlines() if (match := pattern.fullmatch(line))]
-if len(matches) != 1 or matches[0][1].lower() != hashlib.file_digest(payload.open("rb"), "sha256").hexdigest():
+if len(matches) != 1 or matches[0][1].lower() != hashlib.sha256(payload.read_bytes()).hexdigest():
     raise SystemExit("Release image SHA-256 does not match")
 destination = output / tag
 destination.mkdir(parents=True, exist_ok=True)
