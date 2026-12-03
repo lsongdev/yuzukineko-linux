@@ -1,0 +1,17 @@
+/* Include after the board DTS when building an experimental board DTB.
+ * The default NOR build combines other nodes with a stock DTB and does not
+ * consume this file.
+ */
+&sdc0 {
+	dma-noncoherent;
+	vmmc-supply = <&reg_vcc_3v3>;
+	vqmmc-supply = <&reg_vcc_3v3>;
+	cd-gpios = <&pio 5 6 1>; /* PF6, active low */
+	bus-width = <4>;
+	max-frequency = <50000000>;
+	cap-sd-highspeed;
+	no-1-8-v;
+	no-mmc;
+	no-sdio;
+	status = "okay";
+};

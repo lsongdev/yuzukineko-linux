@@ -1,0 +1,7 @@
+# Merge after usb.fragment and ecm.fragment, for experimental SD kernels only.
+CONFIG_MODULES=y
+CONFIG_MMC=m
+CONFIG_MMC_BLOCK=m
+CONFIG_MMC_SUNXI=m
+CONFIG_FAT_FS=m
+CONFIG_VFAT_FS=m

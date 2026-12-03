@@ -1,0 +1,178 @@
+diff --git a/drivers/mmc/host/sunxi-mmc.c b/drivers/mmc/host/sunxi-mmc.c
+--- a/drivers/mmc/host/sunxi-mmc.c
++++ b/drivers/mmc/host/sunxi-mmc.c
+@@ -18,6 +18,8 @@
+ #include <linux/err.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/mm.h>
+ #include <linux/kernel.h>
+ #include <linux/mmc/card.h>
+ #include <linux/mmc/core.h>
+@@ -298,6 +300,7 @@
+ 	/* dma */
+ 	dma_addr_t	sg_dma;
+ 	void		*sg_cpu;
++	bool		sync_descriptors;
+ 	bool		wait_dma;
+ 
+ 	struct mmc_request *mrq;
+@@ -428,26 +431,54 @@
+ 	return 0;
+ }
+ 
+-static void sunxi_mmc_start_dma(struct sunxi_mmc_host *host,
+-				struct mmc_data *data)
++static int sunxi_mmc_start_dma(struct sunxi_mmc_host *host,
++			       struct mmc_data *data)
+ {
+ 	u32 rval;
++	int ret;
+ 
+ 	sunxi_mmc_init_idma_des(host, data);
++	if (host->sync_descriptors)
++		dma_sync_single_for_device(host->dev, host->sg_dma, PAGE_SIZE,
++					   DMA_BIDIRECTIONAL);
+ 
+ 	rval = mmc_readl(host, REG_GCTRL);
+ 	rval |= SDXC_DMA_ENABLE_BIT;
+ 	mmc_writel(host, REG_GCTRL, rval);
+ 	rval |= SDXC_DMA_RESET;
+ 	mmc_writel(host, REG_GCTRL, rval);
++	if (host->sync_descriptors) {
++		ret = readl_poll_timeout_atomic(host->reg_base + SDXC_REG_GCTRL,
++					      rval, !(rval & SDXC_DMA_RESET), 1, 1000);
++		if (ret)
++			goto reset_timeout;
++	}
+ 
+ 	mmc_writel(host, REG_DMAC, SDXC_IDMAC_SOFT_RESET);
++	if (host->sync_descriptors) {
++		ret = readl_poll_timeout_atomic(host->reg_base + SDXC_REG_DMAC,
++					      rval, !(rval & SDXC_IDMAC_SOFT_RESET), 1, 1000);
++		if (ret)
++			goto reset_timeout;
++	}
+ 
+ 	if (!(data->flags & MMC_DATA_WRITE))
+ 		mmc_writel(host, REG_IDIE, SDXC_IDMAC_RECEIVE_INTERRUPT);
+ 
+ 	mmc_writel(host, REG_DMAC,
+ 		   SDXC_IDMAC_FIX_BURST | SDXC_IDMAC_IDMA_ON);
++	return 0;
++
++reset_timeout:
++	mmc_writel(host, REG_IDIE, 0);
++	mmc_writel(host, REG_DMAC, 0);
++	rval = mmc_readl(host, REG_GCTRL);
++	mmc_writel(host, REG_GCTRL, rval & ~SDXC_DMA_ENABLE_BIT);
++	if (host->sync_descriptors)
++		dma_sync_single_for_cpu(host->dev, host->sg_dma, PAGE_SIZE,
++					DMA_BIDIRECTIONAL);
++	dev_err(mmc_dev(host->mmc), "DMA reset did not complete before SD command\n");
++	return ret;
+ }
+ 
+ static void sunxi_mmc_send_manual_stop(struct sunxi_mmc_host *host,
+@@ -560,6 +591,9 @@
+ 		mmc_writel(host, REG_GCTRL, rval);
+ 		rval |= SDXC_FIFO_RESET;
+ 		mmc_writel(host, REG_GCTRL, rval);
++		if (host->sync_descriptors)
++			dma_sync_single_for_cpu(host->dev, host->sg_dma, PAGE_SIZE,
++						DMA_BIDIRECTIONAL);
+ 		dma_unmap_sg(mmc_dev(host->mmc), data->sg, data->sg_len,
+ 			     mmc_get_dma_dir(data));
+ 	}
+@@ -1120,7 +1154,16 @@
+ 	if (data) {
+ 		mmc_writel(host, REG_BLKSZ, data->blksz);
+ 		mmc_writel(host, REG_BCNTR, data->blksz * data->blocks);
+-		sunxi_mmc_start_dma(host, data);
++		ret = sunxi_mmc_start_dma(host, data);
++		if (ret) {
++			spin_unlock_irqrestore(&host->lock, iflags);
++			dma_unmap_sg(mmc_dev(mmc), data->sg, data->sg_len,
++				     mmc_get_dma_dir(data));
++			cmd->error = ret;
++			data->error = ret;
++			mmc_request_done(mmc, mrq);
++			return;
++		}
+ 	}
+ 
+ 	host->mrq = mrq;
+@@ -1404,6 +1447,17 @@
+ 	return ret;
+ }
+ 
++static void sunxi_mmc_free_descriptors(struct sunxi_mmc_host *host)
++{
++	if (host->sync_descriptors) {
++		dma_unmap_single(host->dev, host->sg_dma, PAGE_SIZE,
++				 DMA_BIDIRECTIONAL);
++		free_page((unsigned long)host->sg_cpu);
++	} else {
++		dma_free_coherent(host->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
++	}
++}
++
+ static int sunxi_mmc_probe(struct platform_device *pdev)
+ {
+ 	struct sunxi_mmc_host *host;
+@@ -1425,10 +1479,33 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	host->sg_cpu = dma_alloc_coherent(&pdev->dev, PAGE_SIZE,
+-					  &host->sg_dma, GFP_KERNEL);
++	/*
++	 * The F101 RV32 kernel without Svpbmt cannot rely on an uncached
++	 * coherent mapping. Keep one streaming mapping for the descriptor
++	 * page and transfer its ownership at each DMA start and stop.
++	 */
++	host->sync_descriptors = IS_ENABLED(CONFIG_ARCH_RV32I) &&
++		!IS_ENABLED(CONFIG_RISCV_ISA_SVPBMT) &&
++		of_device_is_compatible(pdev->dev.of_node, "allwinner,sun252i-f101-mmc");
++	if (host->sync_descriptors) {
++		host->sg_cpu = (void *)get_zeroed_page(GFP_KERNEL);
++		if (host->sg_cpu) {
++			host->sg_dma = dma_map_single(host->dev, host->sg_cpu,
++						      PAGE_SIZE, DMA_BIDIRECTIONAL);
++			if (dma_mapping_error(host->dev, host->sg_dma)) {
++				free_page((unsigned long)host->sg_cpu);
++				return dev_err_probe(host->dev, -EIO,
++						     "Failed to map DMA descriptors\n");
++			}
++			dma_sync_single_for_cpu(host->dev, host->sg_dma, PAGE_SIZE,
++						DMA_BIDIRECTIONAL);
++		}
++	} else {
++		host->sg_cpu = dma_alloc_coherent(host->dev, PAGE_SIZE,
++						  &host->sg_dma, GFP_KERNEL);
++	}
+ 	if (!host->sg_cpu)
+-		return dev_err_probe(&pdev->dev, -ENOMEM,
++		return dev_err_probe(host->dev, -ENOMEM,
+ 				     "Failed to allocate DMA descriptor mem\n");
+ 
+ 	if (host->cfg->ccu_has_timings_switch) {
+@@ -1527,7 +1604,7 @@
+ 	return 0;
+ 
+ error_free_dma:
+-	dma_free_coherent(&pdev->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
++	sunxi_mmc_free_descriptors(host);
+ 	return ret;
+ }
+ 
+@@ -1542,7 +1619,7 @@
+ 		disable_irq(host->irq);
+ 		sunxi_mmc_disable(host);
+ 	}
+-	dma_free_coherent(&pdev->dev, PAGE_SIZE, host->sg_cpu, host->sg_dma);
++	sunxi_mmc_free_descriptors(host);
+ }
+ 
+ static int sunxi_mmc_runtime_resume(struct device *dev)
