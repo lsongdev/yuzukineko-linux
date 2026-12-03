@@ -18,7 +18,32 @@ if not Path('new.squashfs').exists():
     assert not re.search(rb'^usr/sbin/usb-acm-console ', hdr, re.M)
     new_itab = b'etc/inittab R %s %d %d 0' % (m[1], len(itab), len(data))
     plus = b'usr/sbin/usb-acm-console R 1788632355 755 0 0 %d %d 0\n' % (len(script), len(data)+len(itab))
-    Path('new.pf').write_bytes(hdr[:m.start()] + new_itab + hdr[m.end():] + plus + marker + data + itab + script)
+    hdr = hdr[:m.start()] + new_itab + hdr[m.end():] + plus
+    data += itab + script
+    if Path('preserve-overlay').exists():
+        # These upstream boot paths both erased the entire overlay on any mount error.
+        for name, old, new in [
+            (b'sbin/init',
+             b'\tmsg "initializing JFFS2 on /dev/mtd$mtd"\n\tflash_erase /dev/mtd$mtd 0 0 >/dev/null || true\n\tmount -t jffs2 mtd:overlay /mnt/overlay',
+             b'\tmsg "cannot mount JFFS2 on /dev/mtd$mtd (left unchanged)"\n\tfallback'),
+            (b'etc/init.d/S60overlay',
+             b'[ -x /sbin/mount-overlayfs.sh ] || exit 0\n/sbin/mount-overlayfs.sh',
+             b'grep -q "^[^ ]* / overlay " /proc/mounts && exit 0\n[ -x /sbin/mount-overlayfs.sh ] || exit 0\n/sbin/mount-overlayfs.sh'),
+            (b'sbin/mount-overlayfs.sh',
+             b'\techo "mount-overlayfs: formatting JFFS2 on $mtdchr ($PART, erased flash)"\n\tflash_erase "$mtdchr" 0 0 >/dev/null\n\tmount -t jffs2 "$mtdsrc" "$mountpoint"',
+             b'\techo "mount-overlayfs: cannot mount $mtdchr ($PART); left unchanged" >&2\n\texit 1'),
+        ]:
+            pattern = rb'^' + re.escape(name) + rb' R (\d+ [0-7]+ 0 0) (\d+) (\d+) 0$'
+            match = re.search(pattern, hdr, re.M)
+            assert match, name
+            old_size, old_start = int(match[2]), int(match[3])
+            contents = data[old_start:old_start+old_size]
+            assert contents.count(old) == 1, name
+            contents = contents.replace(old, new)
+            entry = b'%s R %s %d %d 0' % (name, match[1], len(contents), len(data))
+            hdr = hdr[:match.start()] + entry + hdr[match.end():]
+            data += contents
+    Path('new.pf').write_bytes(hdr + marker + data)
 else:
     root = Path('new.squashfs').read_bytes()
     assert root[:4] == b'hsqs' and 0 < struct.unpack_from('<Q', root, 40)[0] <= len(root) <= end-base

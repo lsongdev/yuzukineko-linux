@@ -11,6 +11,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [serial, ecm]
     container: debian:trixie
     timeout-minutes: 25
     steps:
@@ -30,13 +34,14 @@ jobs:
       - name: Build and verify
         env:
           JOBS: '4'
+          PROFILE: ${{ matrix.profile }}
         run: |
-          sh build.sh
+          sh build.sh dist "$PROFILE"
           cd dist
           sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: yuzukineko-f101s3-rv32-usb-console
+          name: yuzukineko-f101s3-rv32-usb-${{ matrix.profile }}
           path: |
             dist/*.img
             dist/SHA256SUMS

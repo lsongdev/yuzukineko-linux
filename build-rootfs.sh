@@ -15,8 +15,13 @@ url=https://raw.githubusercontent.com/YuzukiHD/YuzukiNeko/main/02_Firmware/Linux
 curl -fLsS --retry 2 "$url" -o stock.img
 cp "$src/upstream.sha256" official-SHA256SUMS
 sha256sum -c official-SHA256SUMS
-cp "$src/usb-acm-console" .
+case "${2:-serial}" in
+    serial) cp "$src/usb-acm-console" . ;;
+    ecm) cp "$src/usb-acm-ecm-console" usb-acm-console ;;
+    *) exit 2 ;;
+esac
 sh -n usb-acm-console
+touch preserve-overlay
 rootfs_offset=$((0x6d0000))
 unsquashfs -processors 2 -pf stock.pf -offset "$rootfs_offset" stock.img
 python3 "$src/repack.py"
@@ -27,6 +32,14 @@ mksquashfs empty new.squashfs -pf new.pf -processors 2 -comp xz -b 131072 \
 python3 "$src/repack.py"
 image=YuzukiNeko-F101S3-Linux-RV32-USB-Console.img
 unsquashfs -cat -offset "$rootfs_offset" "$image" usr/sbin/usb-acm-console | cmp usb-acm-console -
+for name in sbin/init sbin/mount-overlayfs.sh etc/init.d/S60overlay; do
+    unsquashfs -cat -offset "$rootfs_offset" "$image" "$name" > verify-overlay-script
+    sh -n verify-overlay-script
+    if grep -Eq '^[[:space:]]*flash_erase([[:space:]]|$)' verify-overlay-script; then
+        echo "Unexpected automatic flash erase in $name" >&2
+        exit 1
+    fi
+done
 inittab=$(unsquashfs -cat -offset "$rootfs_offset" "$image" etc/inittab)
 printf '%s\n' "$inittab" | grep -q '::respawn:/usr/sbin/usb-acm-console'
 printf '%s\n' "$inittab" | grep -q '^ttyS1::respawn:'

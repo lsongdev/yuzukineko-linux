@@ -3,6 +3,12 @@
 set -eu
 src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 out=${1:-"$src/dist"}
+profile=${2:-serial}
+case "$profile" in
+    serial) image=YuzukiNeko-F101S3-Linux-RV32-USB-Console.img ;;
+    ecm) image=YuzukiNeko-F101S3-Linux-RV32-USB-Console-ECM.img ;;
+    *) echo "Usage: sh build.sh [output-directory] [serial|ecm]" >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 out=$(CDPATH= cd -- "$out" && pwd)
 for cmd in git curl tar sha256sum python3 make gcc bison flex bc perl; do
@@ -11,7 +17,7 @@ done
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-sh "$src/build-rootfs.sh" "$work/base"
+sh "$src/build-rootfs.sh" "$work/base" "$profile"
 commit=19af183557d96c176fa37cbb3788a089c1129dfd
 git init -q "$work/linux"
 git -C "$work/linux" fetch -q --depth=1 https://github.com/YuzukiHD/linux-mainline.git "$commit"
@@ -38,16 +44,23 @@ mkdir "$work/kout"
 cd "$work/linux"
 cp "$work/baseline.config" "$work/kout/.config"
 scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel-usb.fragment"
+if [ "$profile" = ecm ]; then
+    scripts/kconfig/merge_config.sh -m -O "$work/kout" "$work/kout/.config" "$src/kernel-ecm.fragment"
+fi
 make O="$work/kout" olddefconfig
 for key in ARCH_RV32I CC_OPTIMIZE_FOR_PERFORMANCE USB_MUSB_HDRC USB_MUSB_SUNXI USB_MUSB_DUAL_ROLE USB_GADGET USB_CONFIGFS USB_CONFIGFS_ACM CONFIGFS_FS PHY_SUN4I_USB IKCONFIG_PROC; do
     grep -Fx "CONFIG_$key=y" "$work/kout/.config"
 done
 grep -Fx '# CONFIG_RISCV_ISA_SVPBMT is not set' "$work/kout/.config"
+if [ "$profile" = ecm ]; then
+    for key in NET INET USB_CONFIGFS_ECM USB_U_ETHER; do
+        grep -Fx "CONFIG_$key=y" "$work/kout/.config"
+    done
+fi
 make O="$work/kout" -j"${JOBS:-8}" Image allwinner/sun252i-f101-yuzukineko.dtb
 boot="$work/kout/arch/riscv/boot"
 base="$work/base/YuzukiNeko-F101S3-Linux-RV32-USB-Console.img"
 python3 "$src/make-usb-dtb.py" "$work/kout/scripts/dtc/dtc" "$base" "$work" "$src/usb-nodes.dtsi"
-image=YuzukiNeko-F101S3-Linux-RV32-USB-Console.img
 python3 "$src/replace-kernel.py" "$base" "$boot/Image" "$work/board.dtb" "$work/board.dts" "$out/$image"
 cd "$out"
 sha256sum "$image" | tee SHA256SUMS
