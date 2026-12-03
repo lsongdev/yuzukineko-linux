@@ -1,0 +1,47 @@
+#!/bin/sh
+# Start the YuzukiNeko USB CDC ACM console while leaving UART1 alone.
+set -eu
+sys=${NEKO_SYS:-/sys}
+dev=${NEKO_DEV:-/dev}
+fail() { echo "usb-acm-console: $*" >&2; sleep 10; exit 1; }
+wait_for() {
+    n=0
+    while ! test -e "$1"; do
+        n=$((n+1))
+        [ "$n" -lt 10 ] || return 1
+        sleep 1
+    done
+}
+# The default kernel is already built with CONFIG_USB_CONFIGFS_ACM.
+if [ ! -d "$sys/kernel/config/usb_gadget" ]; then
+    mount -t configfs configfs "$sys/kernel/config" || fail 'cannot mount configfs'
+fi
+for mode in "$sys"/devices/platform/soc/4100000.usb/musb-hdrc.*.auto/mode; do
+    [ -w "$mode" ] || continue
+    if [ "$(cat "$mode")" != peripheral ]; then
+        echo peripheral >"$mode" || fail 'cannot select peripheral mode'
+    fi
+    break
+done
+if [ ! -w "$mode" ]; then fail 'USB role control was not found'; fi
+udc=${mode%/mode}; udc=${udc##*/}
+wait_for "$sys/class/udc/$udc" || fail 'USB device controller was not found'
+gadget="$sys/kernel/config/usb_gadget/yuzukineko_console"
+mkdir -p "$gadget" || fail 'cannot create USB gadget'
+cd "$gadget"
+if [ -z "$(cat UDC)" ]; then
+    # Same development gadget IDs as the board author's ACM example.
+    echo 0x1d6b >idVendor
+    echo 0x0104 >idProduct
+    mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/acm.usb0
+    echo YuzukiHD >strings/0x409/manufacturer
+    echo 'YuzukiNeko Linux Console' >strings/0x409/product
+    echo 'USB serial console' >configs/c.1/strings/0x409/configuration
+    [ -L configs/c.1/acm.usb0 ] || ln -s "$gadget/functions/acm.usb0" configs/c.1/
+    echo "$udc" >UDC || fail 'cannot bind USB gadget'
+fi
+wait_for "$dev/ttyGS0" || fail 'ttyGS0 was not created'
+if [ "${1:-}" = --setup-only ]; then exit 0; fi
+# A disconnected tty can exit immediately on some hosts; wait for enumeration.
+while [ "$(cat "$sys/class/udc/$udc/state")" != configured ]; do sleep 1; done
+exec /sbin/getty -L ttyGS0 115200 vt100
