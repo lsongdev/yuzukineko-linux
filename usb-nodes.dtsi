@@ -1,0 +1,54 @@
+		syscon@3000000 {
+			compatible = "allwinner,sun252i-f101-system-control";
+			reg = <0x00 0x3000000 0x00 0x1000>;
+			#address-cells = <0x01>;
+			#size-cells = <0x01>;
+			ranges = <0x00 0x00 0x00 0x40000000>;
+
+			sram@20000 {
+				compatible = "mmio-sram";
+				reg = <0x20000 0xb000>;
+				#address-cells = <0x01>;
+				#size-cells = <0x01>;
+				ranges = <0x00 0x20000 0xb000>;
+
+				sram-section@0 {
+					compatible = "allwinner,sun252i-f101-sram-ve";
+					reg = <0x00 0xb000>;
+					phandle = <0x31>;
+				};
+			};
+		};
+
+		usb@4100000 {
+			compatible = "allwinner,sun252i-f101-musb";
+			reg = <0x00 0x4100000 0x00 0x400>;
+			interrupts-extended = <0x02 0x1d 0x04>;
+			interrupt-names = "mc";
+			clocks = <0x07 0x49>;
+			resets = <0x07 0x26>;
+			extcon = <0x32 0x00>;
+			phys = <0x32 0x00>;
+			phy-names = "usb";
+			allwinner,sram = <0x33 0x01>;
+			status = "okay";
+			dr_mode = "otg";
+		};
+
+		phy@4100400 {
+			compatible = "allwinner,sun20i-d1-usb-phy";
+			reg = <0x00 0x4100400 0x00 0x100 0x00 0x4101800 0x00 0x100>;
+			reg-names = "phy_ctrl", "pmu0";
+			clocks = <0x04>;
+			clock-names = "usb0_phy";
+			resets = <0x07 0x25>;
+			reset-names = "usb0_reset";
+			#phy-cells = <0x01>;
+			status = "okay";
+			phandle = <0x32>;
+		};
+
+		sram-section-usb {
+			compatible = "allwinner,sun252i-f101-sram-usb";
+			phandle = <0x33>;
+		};

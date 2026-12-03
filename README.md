@@ -1,24 +1,22 @@
-# YuzukiNeko Linux USB Console
+# YuzukiNeko Linux USB console
 
-Rebuild the official RV32 Buildroot SPI NOR image for the YuzukiNeko F101S3 (16 MiB RAM, 16 MiB NOR) with an experimental USB-C serial login. This repo contains the build method, not a firmware binary.
+Build a 16 MiB SPI NOR Linux image for the **YuzukiNeko F101S3, RV32, 16 MiB PSRAM**. The same USB-C cable provides power and a CDC ACM serial login after boot. UART1 (3.3 V, 115200 8N1) is still available. This configuration was tested on a physical board from a Mac: login through both UART1 and USB CDC ACM, with Linux reported by `uname`. USB Ethernet is not part of this image.
 
 ## Build
 
-On Linux, install `curl`, Python 3, GNU coreutils, and SquashFS tools (tested with 4.7.5), then run:
+On x86-64 Linux, install Python 3, curl, git, GNU make, GCC, binutils, bison, flex, bc, Perl and **squashfs-tools 4.7.5**. The script fetches and verifies the upstream NOR image and the Xuantie toolchain, then builds Linux at a pinned revision. Set `CROSS_COMPILE` to a previously installed Xuantie toolchain prefix to skip that download. Set `JOBS` to limit build concurrency.
 
 ```sh
 sh build.sh
-cd dist && sha256sum -c *.img.sha256
+(cd dist && sha256sum -c SHA256SUMS)
 ```
 
-The script checks the exact upstream image hash, adds the CDC ACM initialization and a BusyBox getty on `ttyGS0`, rebuilds only SquashFS, and verifies the generated 16 MiB image. The bootloader, device tree, OpenSBI, kernel, JFFS2 region, and original UART1 login configuration are unchanged. No network gadget, SSH server, or ADB is added.
+The private [Build image workflow](https://github.com/lsongdev/yuzukineko-linux/actions/workflows/build.yml) runs for pushes to the default branch and on demand. Download the workflow artifact for the image and its checksum. Binaries are not committed.
 
-## Flash and diagnose
+The build preserves the upstream bootloader and OpenSBI, takes the upstream DTB and adds only USB nodes, and leaves the stock SPI NOR transfer mode unchanged. It compiles the MUSB device controller, ConfigFS and ACM into Linux. The RV32 Svpbmt option is disabled because the tested board stalled at PLIC MMIO initialization with it enabled. The root filesystem adds an ACM getty without replacing the existing UART getty.
 
-Use a data cable and hold FEL while reconnecting. Follow the [board author's SPI NOR flashing and full readback procedure](https://yuzukihd.github.io/YuzukiNeko/dev/linux/linux-prebuilt/). Use the generated image, not an SD-card writer. Back up any firmware or data you need first; full-image flashing replaces the entire NOR, including the overlay.
+## Flash and connect
 
-The image was flashed and read back successfully on one board. **USB CDC ACM did not enumerate after reset, and Linux boot and USB login have not yet been confirmed on hardware.** Use the physical UART1 console to diagnose boot first. With USB-C up and the component side facing you, use the right-side header: hole 2 is GND, 10 is PB0/TX, and 11 is PB1/RX. Use 3.3 V TTL with crossed TX/RX, no VCC connection, and 115200 baud, 8N1, no flow control.
+Use the [upstream FEL and SPI NOR instructions](https://yuzukihd.github.io/YuzukiNeko/dev/linux/linux-prebuilt/), substituting the generated image. Check the board variant before flashing. A full image write overwrites the full NOR, including your writable overlay; back up anything you need first. Verify the write, then boot normally without holding FEL.
 
-If the board boots through UART1, check the MUSB role, the ConfigFS gadget and whether `/dev/ttyGS0` appeared. The intended USB console inherits the upstream empty root password; use this image only on a trusted development setup.
-
-[Upstream USB gadget reference](https://yuzukihd.github.io/YuzukiNeko/dev/linux/apps/linux-commands/#usb-gadget-recipe)
+On macOS, find the new `/dev/cu.usbmodem*` device and open it at 115200 8N1. Press Enter for the login prompt. This developer image inherits the upstream empty root password; use it with a trusted USB host only.
