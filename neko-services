@@ -34,7 +34,7 @@ prepare_key() {
     )
 }
 until usb_ready; do sleep 2; done
-"$programs/httpd" -f -p "$address:8080" -h "$www" -u 65534:65534 &
+"$programs/httpd" -f -p "$address:80" -h "$www" -u 65534:65534 &
 echo "$!" >"$runtime/neko-httpd.pid"
 until password_set; do sleep 2; done
 if ! prepare_key; then

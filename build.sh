@@ -46,7 +46,7 @@ for key in ARCH_RV32I CC_OPTIMIZE_FOR_PERFORMANCE USB_MUSB_HDRC USB_MUSB_SUNXI U
     grep -Fx "CONFIG_$key=y" "$work/kout/.config"
 done
 grep -Fx '# CONFIG_RISCV_ISA_SVPBMT is not set' "$work/kout/.config"
-for key in NET INET USB_CONFIGFS_ECM USB_U_ETHER; do
+for key in NET INET PACKET USB_CONFIGFS_ECM USB_U_ETHER; do
     grep -Fx "CONFIG_$key=y" "$work/kout/.config"
 done
 make O="$work/kout" -j"${JOBS:-8}" Image allwinner/sun252i-f101-yuzukineko.dtb

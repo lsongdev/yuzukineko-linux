@@ -29,7 +29,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Test USB service startup
-        run: sh tests/usb-services.sh
+        run: |
+          sh tests/usb-services.sh
+          sh tests/dhcp-hook.sh
       - name: Build and verify
         env:
           JOBS: '4'

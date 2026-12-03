@@ -1,0 +1,104 @@
+#!/bin/sh
+# Keep usb0's 169.254.194.200 unchanged. Only manage the lease alias.
+set -eu
+[ "${interface:-}" = usb0 ] || exit 1
+run=${NEKO_RUN:-/run}/neko-dhcp
+resolver=${NEKO_RUN:-/run}/resolv.conf
+sys=${NEKO_SYS:-/sys}
+alias=usb0:neko
+umask 077
+mkdir -p "$run"
+
+unconfigure() {
+    if [ -f "$run/router" ]; then
+        read -r gateway <"$run/router"
+        route del default gw "$gateway" dev usb0 2>/dev/null || true
+        rm -f "$run/router"
+    fi
+    if [ -f "$run/alias" ]; then
+        ifconfig "$alias" down 2>/dev/null || true
+        rm -f "$run/alias"
+    fi
+    if [ -f "$run/managed-resolver" ] && cmp -s "$resolver" "$run/managed-resolver"; then
+        if [ -f "$run/original-resolver" ]; then
+            mv "$run/original-resolver" "$resolver"
+        else
+            rm -f "$resolver"
+        fi
+    fi
+    rm -f "$run/managed-resolver" "$run/original-resolver" "$run/resolver-new" "$run/lease"
+}
+case "${1:-}" in
+    deconfig|nak|leasefail) unconfigure; exit 0 ;;
+    renew|bound) : ;;
+    *) exit 0 ;;
+esac
+[ -r "$sys/class/net/usb0/address" ] &&
+    [ "$(cat "$sys/class/net/usb0/address")" = 02:4e:45:4b:4f:01 ] || exit 1
+[ -z "${router:-}" ] || { IFS=' ' read -r gateway _ <<EOF_ROUTER
+$router
+EOF_ROUTER
+}
+gateway=${gateway:-}
+# Validate numeric options, contiguous subnet mask, and on-link router.
+if ! awk -v ip="${ip:-}" -v mask="${subnet:-}" -v gw="$gateway" '
+    function v4(s, a,n,i,r) {
+        n=split(s,a,"."); if(n!=4) return -1
+        r=0; for(i=1;i<=4;i++) {
+            if(a[i] !~ /^(0|[1-9][0-9]*)$/ || length(a[i])>3 || a[i]>255) return -1
+            r=256*r+a[i]
+        }
+        return r
+    }
+    BEGIN {
+        a=v4(ip); b=v4(gw); m=v4(mask); host=4294967296-m
+        if(a<=0 || b<=0 || m<=0 || host<4 || a==b || ip ~ /^169[.]254[.]/ || gw ~ /^169[.]254[.]/) exit 1
+        if(a>=3758096384 || b>=3758096384) exit 1
+        power=1; while(power<host) power*=2
+        if(power!=host || int(a/host)!=int(b/host)) exit 1
+        if(a%host==0 || a%host==host-1 || b%host==0 || b%host==host-1) exit 1
+    }
+'; then
+    echo 'Ignoring invalid USB DHCP lease.' >&2
+    exit 1
+fi
+unconfigure
+# Even during a lease renewal, do not overwrite a pre-existing default route.
+if awk 'NR>1 && $2=="00000000" {f=1} END {exit !f}' "${NEKO_PROC:-/proc}/net/route"; then
+    echo 'Leaving unrelated default route unchanged.' >&2
+    exit 1
+fi
+if ifconfig -a 2>/dev/null | awk -v name="$alias" '$1==name { found=1 } END { exit !found }'; then
+    echo 'The reserved USB DHCP alias is already configured.' >&2
+    exit 1
+fi
+applied=0
+trap '[ "$applied" -eq 1 ] || unconfigure' EXIT
+ifconfig "$alias" "$ip" netmask "$subnet" up
+: >"$run/alias"
+if ! route add default gw "$gateway" dev usb0; then
+    exit 1
+fi
+printf '%s\n' "$gateway" >"$run/router"
+: >"$run/resolver-new"
+# Never source options or pass their contents back through a shell parser.
+set -f
+count=0
+for server in ${dns:-}; do
+    if awk -v ip="$server" 'BEGIN {
+        if(split(ip,a,".")!=4) exit 1
+        for(i=1;i<=4;i++) if(a[i] !~ /^(0|[1-9][0-9]*)$/ || length(a[i])>3 || a[i]>255) exit 1
+    }'; then
+        printf 'nameserver %s\n' "$server" >>"$run/resolver-new"
+        count=$((count+1))
+        [ "$count" -lt 3 ] || break
+    fi
+done
+if [ -s "$run/resolver-new" ]; then
+    if [ -f "$resolver" ]; then cp -p "$resolver" "$run/original-resolver"; fi
+    chmod 644 "$run/resolver-new"
+    cp "$run/resolver-new" "$run/managed-resolver"
+    mv "$run/resolver-new" "$resolver"
+fi
+printf 'USB DHCP: %s mask %s, gateway %s\nUSB management: 169.254.194.200\n' "$ip" "$subnet" "$gateway" >"$run/lease"
+applied=1

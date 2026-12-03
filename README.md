@@ -55,13 +55,29 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-Open [http://169.254.194.200:8080/](http://169.254.194.200:8080/) to see the status page. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
+Open [http://169.254.194.200/](http://169.254.194.200/) to see the status page. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
 
 ```sh
 ssh root@169.254.194.200
 ```
 
-There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen only on the board's USB Ethernet address. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
+There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen only on the board's USB Ethernet address. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone; see the optional DHCP steps below. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
+
+## Optional: get Internet access over USB
+
+First, provide a DHCP router on the USB link. For example, [enable Mac Internet Sharing](https://support.apple.com/en-us/guide/mac-help/mchlp1540/mac) from the Mac’s upstream network to **only** the YuzukiNeko USB Ethernet port. The upstream and the sharing subnet must be different. If they are both on `192.168.2.0/24`, choose an upstream on a different subnet before enabling sharing.
+
+From the board’s USB serial console:
+
+```sh
+neko-dhcp start
+neko-dhcp status
+ping -c 3 1.1.1.1
+nslookup example.com
+neko-dhcp stop   # when you want to disconnect the Internet route
+```
+
+DHCP is opt-in and does not persist across a reboot. It adds a lease address, gateway and DNS without replacing the board’s `169.254.194.200` management address. The host may move its USB interface to a sharing bridge and stop using link-local addresses there; keep the USB serial console open while changing host sharing settings. If DHCP fails, the board still keeps USB serial and its original link-local configuration. The bundled BusyBox `wget` is HTTP-only.
 
 ## Build from source
 

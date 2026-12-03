@@ -38,7 +38,7 @@ sleep 0.1
 test ! -s "$TRACE"
 printf '02:4e:45:4b:4f:01\n' >"$NEKO_SYS/class/net/usb0/address"
 n=0
-while ! grep -q '^httpd .*169.254.194.200:8080' "$TRACE"; do
+while ! grep -q '^httpd .*169.254.194.200:80' "$TRACE"; do
     n=$((n+1)); test "$n" -lt 40; sleep 0.05
 done
 ! grep -q '^dropbear' "$TRACE"

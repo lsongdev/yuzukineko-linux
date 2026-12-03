@@ -15,8 +15,8 @@ url=https://raw.githubusercontent.com/YuzukiHD/YuzukiNeko/main/02_Firmware/Linux
 curl -fLsS --retry 2 "$url" -o stock.img
 cp "$src/upstream.sha256" official-SHA256SUMS
 sha256sum -c official-SHA256SUMS
-cp "$src/usb-acm-console" "$src/S95neko-services" "$src/neko-services" "$src/index.html" .
-for name in usb-acm-console S95neko-services neko-services; do sh -n "$name"; done
+cp "$src/usb-acm-console" "$src/S95neko-services" "$src/neko-services" "$src/neko-dhcp" "$src/dhcp-hook" "$src/index.html" .
+for name in usb-acm-console S95neko-services neko-services neko-dhcp dhcp-hook; do sh -n "$name"; done
 touch preserve-overlay
 sh "$src/build-services.sh" services
 rootfs_offset=$((0x6d0000))
@@ -37,7 +37,7 @@ for name in sbin/init sbin/mount-overlayfs.sh etc/init.d/S60overlay; do
         exit 1
     fi
 done
-for pair in "services/dropbearmulti:usr/libexec/neko/dropbearmulti" "services/httpd:usr/libexec/neko/httpd" "S95neko-services:etc/init.d/S95neko-services" "neko-services:usr/sbin/neko-services" "index.html:usr/share/neko-www/index.html"; do
+for pair in "services/dropbearmulti:usr/libexec/neko/dropbearmulti" "services/httpd:usr/libexec/neko/httpd" "S95neko-services:etc/init.d/S95neko-services" "neko-services:usr/sbin/neko-services" "neko-dhcp:usr/sbin/neko-dhcp" "dhcp-hook:usr/libexec/neko/dhcp-hook" "index.html:usr/share/neko-www/index.html"; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${pair#*:}" | cmp "${pair%:*}" -
 done
 shadow=$(unsquashfs -cat -offset "$rootfs_offset" "$image" etc/shadow)
