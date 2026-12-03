@@ -67,9 +67,9 @@ There is no shared SSH password or host key in the image. The key is generated o
 
 On the host, [enable Mac Internet Sharing](https://support.apple.com/en-us/guide/mac-help/mchlp1540/mac) from the upstream connection to **only** the YuzukiNeko USB Ethernet port, or provide DHCP on that link from another host. The board automatically requests a lease and retries if sharing is enabled after boot. Neither a missing DHCP server nor a lease failure blocks USB serial or replaces the board’s fixed `169.254.194.200` address.
 
-From the board’s USB serial console, run `ifconfig` and look under `usb0:neko` for the assigned address. Then, from the host, open `http://<assigned-ip>/` or run `ssh root@<assigned-ip>` after setting your board’s root password. The host may move the USB interface to a sharing bridge; when that happens, use the leased address if the fixed address is unreachable. If DHCP works but routing is unreliable, use an upstream subnet different from the subnet of the host’s sharing bridge.
+From the board’s USB serial console, run `ip -4 addr show dev usb0` to see the assigned address. Then, from the host, open `http://<assigned-ip>/` or run `ssh root@<assigned-ip>` after setting your board’s root password. The host may move the USB interface to a sharing bridge; when that happens, use the leased address if the fixed address is unreachable. If DHCP works but routing is unreliable, use an upstream subnet different from the subnet of the host’s sharing bridge.
 
-On the board, test public IPv4 with `ping -c 3 1.1.1.1` and DNS with `nslookup example.com`. The bundled BusyBox `wget` is HTTP-only. For troubleshooting, `neko-dhcp status` shows the lease and gateway. Use `neko-dhcp stop` to stop DHCP and remove its route and DNS until the next boot, or `neko-dhcp start` to resume it without rebooting.
+On the board, test public IPv4 with `ping -c 3 1.1.1.1` and DNS with `nslookup example.com`. The bundled BusyBox `wget` is HTTP-only. For troubleshooting, use `ifconfig` to inspect addresses, `route -n` to inspect the gateway, and `ps | grep '[u]dhcpc'` to see the BusyBox DHCP client. No custom command is needed to request a lease.
 
 ## Build from source
 

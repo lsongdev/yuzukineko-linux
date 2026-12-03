@@ -7,7 +7,7 @@ shadow=${NEKO_SHADOW:-/etc/shadow}
 keys=${NEKO_KEYS:-/etc/neko-ssh}
 programs=${NEKO_PROGRAMS:-/usr/libexec/neko}
 www=${NEKO_WWW:-/usr/share/neko-www}
-dhcp=${NEKO_DHCP:-/usr/sbin/neko-dhcp}
+dhcp=${NEKO_DHCP:-/usr/libexec/neko/neko-dhcp}
 
 usb_ready() {
     for item in "$sys"/class/net/*; do

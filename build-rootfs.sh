@@ -37,7 +37,7 @@ for name in sbin/init sbin/mount-overlayfs.sh etc/init.d/S60overlay; do
         exit 1
     fi
 done
-for pair in "services/dropbearmulti:usr/libexec/neko/dropbearmulti" "services/httpd:usr/libexec/neko/httpd" "S95neko-services:etc/init.d/S95neko-services" "neko-services:usr/sbin/neko-services" "neko-dhcp:usr/sbin/neko-dhcp" "dhcp-hook:usr/libexec/neko/dhcp-hook" "index.html:usr/share/neko-www/index.html"; do
+for pair in "services/dropbearmulti:usr/libexec/neko/dropbearmulti" "services/httpd:usr/libexec/neko/httpd" "S95neko-services:etc/init.d/S95neko-services" "neko-services:usr/sbin/neko-services" "neko-dhcp:usr/libexec/neko/neko-dhcp" "dhcp-hook:usr/libexec/neko/dhcp-hook" "index.html:usr/share/neko-www/index.html"; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${pair#*:}" | cmp "${pair%:*}" -
 done
 shadow=$(unsquashfs -cat -offset "$rootfs_offset" "$image" etc/shadow)

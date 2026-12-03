@@ -50,7 +50,7 @@ if not Path('new.squashfs').exists():
     for name, local, mode in [
         ('etc/init.d/S95neko-services', 'S95neko-services', '755'),
         ('usr/sbin/neko-services', 'neko-services', '755'),
-        ('usr/sbin/neko-dhcp', 'neko-dhcp', '755'),
+        ('usr/libexec/neko/neko-dhcp', 'neko-dhcp', '755'),
         ('usr/libexec/neko/dhcp-hook', 'dhcp-hook', '755'),
         ('usr/libexec/neko/dropbearmulti', 'services/dropbearmulti', '755'),
         ('usr/libexec/neko/httpd', 'services/httpd', '755'),
