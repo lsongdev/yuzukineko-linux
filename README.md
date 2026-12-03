@@ -57,13 +57,13 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. It is the same offline-friendly page as `docs/index.html`, the GitHub Pages source. In the USB serial shell, run `passwd` to choose your own root password. Dropbear starts automatically shortly after that; no reboot is required. Then connect from the host:
+Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. It is the same offline-friendly page as `docs/index.html`, the GitHub Pages source. Dropbear starts with USB Ethernet and rejects empty passwords. In the USB serial shell, run `passwd` once to choose your own root password. No reboot or service restart is required. Then connect from the host:
 
 ```sh
 ssh root@169.254.194.200
 ```
 
-There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen on all IPv4 addresses (USB Ethernet is the only network interface in this image). Both the fixed USB address and any DHCP lease address work without restarting the services. If the writable overlay is unavailable and `passwd` cannot save, use the USB serial console; SSH stays disabled. The board does not get internet access from this setup alone; see the optional DHCP steps below. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
+There is no shared SSH password or host key in the image. The key is generated on the board. Before accepting the first SSH connection, you can inspect the board key from the serial console with `/usr/libexec/neko/dropbearmulti dropbearkey -y -f /etc/neko-ssh/host_ed25519`. SSH and HTTP listen on all IPv4 addresses (USB Ethernet is the only network interface in this image). Both the fixed USB address and any DHCP lease address work without restarting the services. If the board cannot save its host key or your password, use the USB serial console and check that the writable overlay is mounted. The board does not get internet access from this setup alone; see the optional DHCP steps below. To fit the 6 MiB kernel slot, this build omits media, MMC/SD, and dynamic debug support.
 
 ## Optional: get Internet access over USB
 

@@ -4,13 +4,12 @@ base=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 testdir=$(mktemp -d)
 pid=
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null || true; rm -rf "$testdir"' EXIT
-export NEKO_SYS="$testdir/sys" NEKO_RUN="$testdir/run" NEKO_SHADOW="$testdir/shadow"
+export NEKO_SYS="$testdir/sys" NEKO_RUN="$testdir/run"
 export NEKO_KEYS="$testdir/keys" NEKO_PROGRAMS="$testdir/bin" NEKO_WWW="$testdir/www"
 export NEKO_DHCP="$NEKO_PROGRAMS/dhcp"
 export TRACE="$testdir/trace"
 mkdir -p "$NEKO_SYS/class/net/usb0" "$NEKO_RUN" "$NEKO_PROGRAMS"
 : >"$TRACE"
-printf 'root::0:0:99999:7:::\n' >"$NEKO_SHADOW"
 printf '02:00:00:00:00:00\n' >"$NEKO_SYS/class/net/usb0/address"
 cat >"$NEKO_PROGRAMS/ifconfig" <<'STUB'
 #!/bin/sh
@@ -46,15 +45,10 @@ n=0
 while ! grep -q '^httpd .*0[.]0[.]0[.]0:80' "$TRACE"; do
     n=$((n+1)); test "$n" -lt 40; sleep 0.05
 done
-! grep -q '^dropbear' "$TRACE"
-printf 'root:!\$6\$mock\$locked:0:0:99999:7:::\n' >"$NEKO_SHADOW"
-sleep 0.1
-! grep -q '^dropbear' "$TRACE"
-printf '%s\n' 'root:$6$mock$not_a_real_password_hash:0:0:99999:7:::' >"$NEKO_SHADOW"
 wait "$pid"
 pid=
 grep -Fx 'dhcp start' "$TRACE"
 test -s "$NEKO_KEYS/host_ed25519"
 grep -q '^dropbear .*0[.]0[.]0[.]0:22 .* -j -k ' "$TRACE"
-! grep -q 'not_a_real_password_hash' "$TRACE"
-echo 'USB bind, blank/locked password exclusion, and post-password SSH startup: OK'
+if grep -Eq '^dropbear .* (-B|-s|-g)([[:space:]]|$)' "$TRACE"; then exit 1; fi
+echo 'USB-only startup trigger and standard Dropbear authentication flags: OK'

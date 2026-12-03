@@ -65,7 +65,7 @@ h2{font-size:clamp(1.65rem,3vw,2.2rem);letter-spacing:-.04em;margin:0 0 .9rem}.s
 <ol class="steps">
 <li><h3>1. Flash the image</h3><p>Download the image and checksum, then follow the <a href="https://github.com/lsongdev/yuzukineko-linux/blob/main/README.md#2-flash-the-spi-nor">FEL flashing instructions</a>.</p></li>
 <li><h3>2. Open USB serial</h3><p>Use <code>115200 8N1</code>. On a fresh image, log in as <code>root</code> with no password. No TTL adapter required.</p></li>
-<li><h3>3. Set a password</h3><p>Run <code>passwd</code> to enable SSH, then run <code>ssh root@169.254.194.200</code> from your computer.</p></li>
+<li><h3>3. Set a password</h3><p>Run <code>passwd</code> before signing in over SSH, then run <code>ssh root@169.254.194.200</code> from your computer.</p></li>
 </ol>
 </section>
 <section class="network" aria-labelledby="network-title">
