@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+daemon=/usr/sbin/lighttpd
+config=/etc/lighttpd/lighttpd.conf
+pidfile=/run/lighttpd.pid
+lock=/run/lighttpd-start.lock
+pem=/etc/ssl/private/yuzukineko.pem
+generator=/usr/libexec/yuzukineko/make-https-pem
+running() {
+    [ -r "$pidfile" ] && IFS= read -r pid < "$pidfile" &&
+        [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$daemon" ]
+}
+case "${1:-}" in
+    start)
+        if ! mkdir "$lock" 2>/dev/null; then exit 0; fi
+        tmp=
+        trap 'if [ -n "$tmp" ]; then rm -f "$tmp"; fi; rmdir "$lock"' EXIT
+        trap 'exit 1' HUP INT TERM
+        running && exit 0
+        if [ ! -s "$pem" ]; then
+            umask 077
+            mkdir -p /etc/ssl/private
+            tmp=$(mktemp /etc/ssl/private/.neko-https.XXXXXX)
+            "$generator" >"$tmp"
+            [ -s "$tmp" ]
+            mv "$tmp" "$pem"
+            tmp=
+        fi
+        rm -f "$pidfile"
+        "$daemon" -f "$config"
+        ;;
+    stop)
+        if running; then kill "$pid"; fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}" >&2
+        exit 2
+        ;;
+esac
