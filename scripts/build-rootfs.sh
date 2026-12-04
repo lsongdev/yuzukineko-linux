@@ -46,7 +46,7 @@ done
 for file in rootfs/etc/init.d/* rootfs/usr/libexec/yuzukineko/* rootfs/var/www/* rootfs/etc/lighttpd/*; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${file#rootfs/}" | cmp "$file" -
 done
-for pair in "services/dropbearmulti:usr/bin/dropbearmulti" "services/httpd:usr/sbin/httpd" "services/lighttpd:usr/sbin/lighttpd"; do
+for pair in "services/dropbearmulti:usr/bin/dropbearmulti" "services/httpd:usr/sbin/httpd" "services/lighttpd:usr/sbin/lighttpd" "services/make-https-pem:usr/libexec/yuzukineko/make-https-pem"; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${pair#*:}" | cmp "${pair%:*}" -
 done
 unsquashfs -ll -offset "$rootfs_offset" "$image" usr/sbin/dropbear usr/bin/dropbearkey > verify-dropbear-links

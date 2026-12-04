@@ -68,6 +68,7 @@ if not Path('new.squashfs').exists():
         ('usr/bin/dropbearmulti', 'services/dropbearmulti', '755'),
         ('usr/sbin/httpd', 'services/httpd', '755'),
         ('usr/sbin/lighttpd', 'services/lighttpd', '755'),
+        ('usr/libexec/yuzukineko/make-https-pem', 'services/make-https-pem', '755'),
         ('usr/share/licenses/lighttpd/LICENSE', 'services/lighttpd.LICENSE', '644'),
         ('usr/share/licenses/mbedtls/LICENSE', 'services/mbedtls.LICENSE', '644'),
         ('usr/share/licenses/dropbear/LICENSE', 'services/dropbear.LICENSE', '644'),

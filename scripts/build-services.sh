@@ -53,7 +53,7 @@ prefix=${cc%gcc}
     install -m 644 .config "$out/busybox-httpd.config"
 ) >busybox.log 2>&1 || { tail -100 busybox.log >&2; exit 1; }
 sh "$src/build-https.sh" "$cc" "$out"
-for file in "$out/dropbearmulti" "$out/httpd" "$out/lighttpd"; do
+for file in "$out/dropbearmulti" "$out/httpd" "$out/lighttpd" "$out/make-https-pem"; do
     "${prefix}readelf" -h "$file" | grep -E 'Class: +ELF32|Machine: +RISC-V'
     if "${prefix}readelf" -l "$file" | grep -q INTERP; then exit 1; fi
 done

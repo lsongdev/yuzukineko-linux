@@ -2,6 +2,7 @@
 # Build a standalone static lighttpd with mbedTLS for the board's HTTPS port.
 set -eu
 [ "$#" -eq 2 ] || { echo 'Usage: build-https.sh CC OUTPUT_DIR' >&2; exit 2; }
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cc=$1
 mkdir -p "$2"
 out=$(CDPATH= cd -- "$2" && pwd)
@@ -38,6 +39,11 @@ printf '\n%s\n' 'target_sources(lighttpd PRIVATE mod_mbedtls.c)' 'target_link_li
         -DENABLE_TESTING=OFF -DENABLE_PROGRAMS=OFF
     cmake --build tls-build --parallel "${JOBS:-4}"
     cmake --install tls-build
+    "$cc" -Os -Wall -Wextra -Werror -static -ffunction-sections -fdata-sections \
+        -I"$work/tls/include" "$src/https/make-https-pem.c" -L"$work/tls/lib" \
+        -Wl,--gc-sections -lmbedx509 -lmbedcrypto -o make-https-pem
+    "$("$cc" -print-prog-name=strip)" make-https-pem
+    install -m 755 make-https-pem "$out/make-https-pem"
     cmake -S lighttpd-1.4.85 -B http-build -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_C_COMPILER="$cc" \
         -DCMAKE_BUILD_TYPE=MinSizeRel -DBUILD_STATIC=ON -DWITH_MBEDTLS=ON \
         -DWITH_PCRE2=OFF -DWITH_PCRE=OFF -DWITH_ZLIB=OFF \

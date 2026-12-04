@@ -1,43 +1,34 @@
-# Board HTTPS (optional to activate)
+# Board HTTPS
 
-The firmware includes a small, static lighttpd server with mbedTLS for port
-443. It serves the same `/var/www` files as BusyBox httpd on port 80. HTTP and
-SSH work as before. HTTPS starts only after you provision a certificate and
-key for this board; no shared private key or CA is baked into the image.
+The firmware serves the built-in page at
+`https://169.254.194.200/` on port 443. On the first normal boot, it
+generates a per-board P-256 key and a self-signed certificate. The certificate
+has one IP subject alternative name, `169.254.194.200`; the DHCP address
+is not part of the identity. Nothing private is shipped in the image.
 
-## Provision a certificate
+The identity is stored at `/etc/ssl/private/yuzukineko.pem` (root only).
+It is reused across reboots as long as the writable overlay is preserved.
+Erasing the overlay creates a new identity. Certificate dates do not
+depend on the board's clock. HTTP and SSH are unchanged.
 
-On your computer with OpenSSL 3, set the name or address you intend to put in
-the browser. This example uses the board's built-in USB address. If you use
-another address, change the IP SAN and the URLs accordingly.
+## Trust this board on your computer
 
-```sh
-BOARD_IP=169.254.194.200
-work=$(mktemp -d)
-umask 077
-openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc \
-  -days 365 -subj '/CN=YuzukiNeko' \
-  -addext "subjectAltName=IP:$BOARD_IP" \
-  -addext 'basicConstraints=critical,CA:FALSE' \
-  -addext 'keyUsage=critical,digitalSignature' \
-  -addext 'extendedKeyUsage=serverAuth' \
-  -keyout "$work/yuzukineko.key" -out "$work/yuzukineko.pem"
-```
-
-Use an already trusted SSH connection to provision the files. Set the root
-password over the USB serial console first if SSH has not been configured.
+The first HTTPS connection can show a trust warning. The browser must trust
+this board's certificate for it to treat the page as a secure origin. Use a
+trusted channel such as the USB serial console to export just the public
+certificate:
 
 ```sh
-ssh "root@$BOARD_IP" 'mkdir -p /etc/ssl/certs /etc/ssl/private; umask 077; cat > /etc/ssl/private/yuzukineko.key; chmod 600 /etc/ssl/private/yuzukineko.key' < "$work/yuzukineko.key"
-ssh "root@$BOARD_IP" 'cat > /etc/ssl/certs/yuzukineko.pem; chmod 644 /etc/ssl/certs/yuzukineko.pem; /etc/init.d/S96lighttpd start' < "$work/yuzukineko.pem"
-curl --cacert "$work/yuzukineko.pem" "https://$BOARD_IP/"
+sed -n '/^-----BEGIN CERTIFICATE-----$/,/^-----END CERTIFICATE-----$/p' \
+    /etc/ssl/private/yuzukineko.pem
 ```
 
-Trust only this board's **public certificate** for TLS in your desktop
-browser or operating system and verify its fingerprint before importing it.
-Never import or share the private key. In Chrome or Edge, open
-`https://169.254.194.200/#flash`; the browser must recognize it as secure.
-On later boots the HTTPS service starts automatically if the files are
-present. For renewal, provision the new pair and stop/start the service.
+Save that output as a PEM certificate and trust that certificate individually
+for TLS in your browser or operating system. **Do not copy/import the full
+PEM file:** it also contains the board's private key. You can also verify the
+address and the certificate from your computer:
 
-WebUSB still requires a trusted origin. The existing site and flash flow are unchanged.
+```sh
+openssl x509 -in yuzukineko-public.pem -noout -fingerprint -sha256 -ext subjectAltName
+curl --cacert yuzukineko-public.pem https://169.254.194.200/
+```
