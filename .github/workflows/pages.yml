@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
+      - 'website/**'
       - 'scripts/stage-pages-firmware.sh'
       - '.github/workflows/pages.yml'
   release:
@@ -42,9 +42,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: sh scripts/stage-pages-firmware.sh docs/firmware
+        run: sh scripts/stage-pages-firmware.sh website/firmware
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: docs
+          path: website
       - id: deploy
         uses: actions/deploy-pages@v4

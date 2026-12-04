@@ -66,7 +66,6 @@ if not Path('new.squashfs').exists():
     for name, local, mode in [
         ('usr/bin/dropbearmulti', 'services/dropbearmulti', '755'),
         ('usr/sbin/httpd', 'services/httpd', '755'),
-        ('var/www/index.html', 'index.html', '644'),
         ('usr/share/licenses/dropbear/LICENSE', 'services/dropbear.LICENSE', '644'),
         ('usr/share/licenses/busybox/LICENSE', 'services/busybox.LICENSE', '644'),
         ('usr/share/doc/busybox/httpd.config', 'services/busybox-httpd.config', '644'),
