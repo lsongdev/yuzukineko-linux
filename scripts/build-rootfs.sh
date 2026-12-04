@@ -16,7 +16,10 @@ curl -fLsS --retry 2 "$url" -o stock.img
 cp "$src/scripts/upstream.sha256" official-SHA256SUMS
 sha256sum -c official-SHA256SUMS
 cp -R "$src/rootfs" rootfs
-cp "$src/docs/index.html" .
+mkdir -p rootfs/var/www
+for file in index.html flash.mjs fel.mjs f101-spi.mjs xfel-LICENSE.txt; do
+    install -m 644 "$src/website/$file" "rootfs/var/www/$file"
+done
 for file in rootfs/etc/init.d/* rootfs/usr/libexec/yuzukineko/*; do
     test -x "$file"
     sh -n "$file"
@@ -40,10 +43,10 @@ for name in sbin/init sbin/mount-overlayfs.sh etc/init.d/S60overlay; do
         exit 1
     fi
 done
-for file in rootfs/etc/init.d/* rootfs/usr/libexec/yuzukineko/*; do
+for file in rootfs/etc/init.d/* rootfs/usr/libexec/yuzukineko/* rootfs/var/www/*; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${file#rootfs/}" | cmp "$file" -
 done
-for pair in "services/dropbearmulti:usr/bin/dropbearmulti" "services/httpd:usr/sbin/httpd" "index.html:var/www/index.html"; do
+for pair in "services/dropbearmulti:usr/bin/dropbearmulti" "services/httpd:usr/sbin/httpd"; do
     unsquashfs -cat -offset "$rootfs_offset" "$image" "${pair#*:}" | cmp "${pair%:*}" -
 done
 unsquashfs -ll -offset "$rootfs_offset" "$image" usr/sbin/dropbear usr/bin/dropbearkey > verify-dropbear-links

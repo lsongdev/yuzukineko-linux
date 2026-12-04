@@ -61,7 +61,7 @@ ping -c 3 169.254.194.200
 
 If the Mac does not self-assign an address, set only the new USB Ethernet interface to an unused address such as `169.254.194.201` with subnet mask `255.255.0.0`, leaving its router blank. USB serial works at the same time. If ECM setup fails, the firmware falls back to serial only. The fixed USB MAC addresses and board IP are intended for a single-board direct connection.
 
-Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. The image installs `docs/index.html`, also used by GitHub Pages, at `/var/www/index.html`. BusyBox `httpd` serves it on port 80 as `www-data`. Dropbear starts with USB Ethernet and rejects empty passwords. In the USB serial shell, run `passwd` once to choose your own root password. No reboot or service restart is required. Then connect from the host:
+Open [http://169.254.194.200/](http://169.254.194.200/) to see the project homepage served by the board. The image installs `website/index.html`, also used by GitHub Pages, at `/var/www/index.html`. BusyBox `httpd` serves it on port 80 as `www-data`. Dropbear starts with USB Ethernet and rejects empty passwords. In the USB serial shell, run `passwd` once to choose your own root password. No reboot or service restart is required. Then connect from the host:
 
 ```sh
 ssh root@169.254.194.200
@@ -82,7 +82,7 @@ On the board, test public IPv4 with `ping -c 3 1.1.1.1` and DNS with `nslookup e
 - `rootfs/` mirrors the paths installed on the board.
 - `kernel/` contains the kernel configuration and device-tree fragment.
 - `scripts/` contains the image build tools; `tests/` contains smoke tests.
-- `docs/index.html` is shared by GitHub Pages and the board.
+- `website/index.html` is shared by GitHub Pages and the board.
 
 ## Build from source
 
