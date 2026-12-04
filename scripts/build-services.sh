@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build the exact RV32 Linux service binaries from pinned upstream archives.
 set -eu
+src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 out=$1
 mkdir -p "$out"
 out=$(CDPATH= cd -- "$out" && pwd)
@@ -51,7 +52,8 @@ prefix=${cc%gcc}
     install -m 644 LICENSE "$out/busybox.LICENSE"
     install -m 644 .config "$out/busybox-httpd.config"
 ) >busybox.log 2>&1 || { tail -100 busybox.log >&2; exit 1; }
-for file in "$out/dropbearmulti" "$out/httpd"; do
+sh "$src/build-https.sh" "$cc" "$out"
+for file in "$out/dropbearmulti" "$out/httpd" "$out/lighttpd"; do
     "${prefix}readelf" -h "$file" | grep -E 'Class: +ELF32|Machine: +RISC-V'
     if "${prefix}readelf" -l "$file" | grep -q INTERP; then exit 1; fi
 done

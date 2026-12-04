@@ -104,6 +104,11 @@ GitHub Actions builds one image. A push to `main` makes a test artifact; pushing
 MMC remains disabled in the default NOR image.
 
 
+## Board HTTPS
+
+The image can serve the built-in page on port 443 with a per-board
+certificate. See [HTTPS setup](docs/https.md).
+
 ## License
 
 MIT

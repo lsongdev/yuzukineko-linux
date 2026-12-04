@@ -60,12 +60,16 @@ if not Path('new.squashfs').exists():
             hdr += f'{name} R 1788632355 {mode} 0 0 {len(contents)} {len(data)} 0\n'.encode()
             data += contents
     for name in ('usr/share/licenses', 'usr/share/licenses/dropbear', 'usr/share/licenses/busybox',
+                 'usr/share/licenses/lighttpd', 'usr/share/licenses/mbedtls',
                  'usr/share/doc', 'usr/share/doc/busybox'):
         if not re.search(rb'^' + re.escape(name.encode()) + rb' ', hdr, re.M):
             hdr += f'{name} D 1788632355 755 0 0\n'.encode()
     for name, local, mode in [
         ('usr/bin/dropbearmulti', 'services/dropbearmulti', '755'),
         ('usr/sbin/httpd', 'services/httpd', '755'),
+        ('usr/sbin/lighttpd', 'services/lighttpd', '755'),
+        ('usr/share/licenses/lighttpd/LICENSE', 'services/lighttpd.LICENSE', '644'),
+        ('usr/share/licenses/mbedtls/LICENSE', 'services/mbedtls.LICENSE', '644'),
         ('usr/share/licenses/dropbear/LICENSE', 'services/dropbear.LICENSE', '644'),
         ('usr/share/licenses/busybox/LICENSE', 'services/busybox.LICENSE', '644'),
         ('usr/share/doc/busybox/httpd.config', 'services/busybox-httpd.config', '644'),

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+daemon=/usr/sbin/lighttpd
+config=/etc/lighttpd/lighttpd.conf
+pidfile=/run/lighttpd.pid
+running() {
+    [ -r "$pidfile" ] && IFS= read -r pid < "$pidfile" &&
+        [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$daemon" ]
+}
+case "${1:-}" in
+    start)
+        [ -s /etc/ssl/certs/yuzukineko.pem ] && [ -s /etc/ssl/private/yuzukineko.key ] || exit 0
+        running && exit 0
+        rm -f "$pidfile"
+        "$daemon" -f "$config"
+        ;;
+    stop)
+        if running; then kill "$pid"; fi
+        ;;
+    *)
+        echo "Usage: $0 {start|stop}" >&2
+        exit 2
+        ;;
+esac

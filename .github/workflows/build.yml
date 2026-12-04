@@ -18,7 +18,7 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential ca-certificates curl git python3 bison flex bc perl xz-utils bzip2 liblz4-1 libzstd1 zlib1g
+          apt-get install -y --no-install-recommends build-essential cmake ca-certificates curl git python3 bison flex bc perl xz-utils bzip2 liblz4-1 libzstd1 zlib1g
           curl -fLsS --retry 2 https://deb.debian.org/debian/pool/main/s/squashfs-tools/squashfs-tools_4.7.5-1_amd64.deb -o squash.deb
           curl -fLsS --retry 2 https://deb.debian.org/debian/pool/main/l/lzo2/liblzo2-2_2.10-3+b1_amd64.deb -o lzo.deb
           echo 'dec4d4909c86767964a7097ec8ee6256a32f989d51e7a1da4b75997584c351f4  squash.deb' | sha256sum -c -
