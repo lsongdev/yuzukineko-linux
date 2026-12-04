@@ -2,6 +2,10 @@
 
 [Project homepage](https://lsong.org/yuzukineko-linux/)
 
+<div align="center">
+<img width="380" height="409" alt="yuzukineko pcb" src="docs/yuzukineko-3d-render.webp" />
+</div>
+
 Linux for the **YuzukiNeko F101S3 with 16 MiB PSRAM and 16 MiB SPI NOR**. One RV32 image includes USB serial (CDC ACM), USB Ethernet (CDC ECM), Dropbear SSH, and a lightweight HTTP homepage. You only need a USB-C data cable; no TTL adapter is required for normal setup.
 
 ## 1. Download and verify
@@ -98,3 +102,8 @@ GitHub Actions builds one image. A push to `main` makes a test artifact; pushing
 
 [Build and test the experimental SD driver](docs/sd-experiment.md).
 MMC remains disabled in the default NOR image.
+
+
+## License
+
+MIT
